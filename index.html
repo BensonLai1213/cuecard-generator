@@ -465,7 +465,7 @@
     <div class="app-container" id="appContainer">
         <!-- ================= 左側面板：文稿編輯與控制區 ================= -->
         <aside class="left-panel no-print" id="leftPanel">
-            <!-- 標題與自動儲存狀態列 -->
+            <!-- 標題與儲存狀態列 -->
             <header class="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between bg-slate-50 shrink-0 gap-2">
                 <div class="flex items-center gap-2 min-w-0">
                     <span class="text-xl" aria-hidden="true">🗂️</span>
@@ -475,7 +475,7 @@
                     </div>
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
-                    <span id="saveStatusBadge" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap" title="資料自動儲存在此瀏覽器本地空間">☁️ 已儲存 --:--</span>
+                    <span id="saveStatusBadge" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 border border-slate-200 whitespace-nowrap" title="點擊下方「立即儲存」可將目前進度保存在此瀏覽器">☁️ 尚無存檔</span>
                     <span id="cardCountBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-blue-100 text-blue-700 whitespace-nowrap">共 1 張 (1 頁)</span>
                 </div>
             </header>
@@ -488,14 +488,13 @@
                 <ul class="list-disc pl-4 text-xs leading-snug space-y-1 text-slate-600" style="list-style-type: disc; padding-left: 1.25rem; font-size: 12px; line-height: 1.5;">
                     <li>●程序名稱、［程序名稱］或 【單元名稱】，開頭的段落，會自動強制換一張新手卡。</li>
                     <li>右側預覽區的卡片可以直接點擊修改文字，修改內容會自動同步回左側輸入框。</li>
-                    <li>點擊「列印 / 匯出 PDF」後會生成輔助裁切線，印出後十字對齊裁切即可。</li>
+                    <li>點擊「列印 / 匯出 PDF」後，可選擇儲存PDF到電腦列印。</li>
                 </ul>
             </section>
 
             <!-- 主文稿輸入區 -->
             <div class="flex-1 px-4 py-2.5 flex flex-col min-h-0">
-                <textarea id="inputArea" class="w-full flex-1 p-3.5 rounded-xl border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 outline-none resize-none text-sm leading-relaxed text-slate-800 shadow-inner bg-white custom-scroll" placeholder="請在此貼上或輸入主持稿...">
-●程序A
+                <textarea id="inputArea" class="w-full flex-1 p-3.5 rounded-xl border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 outline-none resize-none text-sm leading-relaxed text-slate-800 shadow-inner bg-white custom-scroll" placeholder="請在此貼上或輸入主持稿...">●程序A
 A：大家好!
 B：大家好！
 [程序B]
@@ -553,16 +552,16 @@ B：期待下次見面！</textarea>
                     </button>
                 </div>
 
-                <!-- 第四排：工作階段儲存、恢復預設範本與列印/匯出 PDF -->
+                <!-- 第四排：手動儲存、回復儲存版本與列印/匯出 PDF -->
                 <div class="flex items-center gap-1.5 pt-0.5">
-                    <button id="saveSessionBtn" type="button" title="立即將目前稿件、版型與字級設定儲存至瀏覽器" class="px-2.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-xs flex items-center justify-center gap-1 shadow-sm transition cursor-pointer whitespace-nowrap">
+                    <button id="saveSessionBtn" type="button" title="將目前稿件、版型與字級設定手動儲存至瀏覽器" class="px-2.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-xs flex items-center justify-center gap-1 shadow-sm transition cursor-pointer whitespace-nowrap">
                         <span>☁️</span>
                         <span>立即儲存</span>
                     </button>
 
-                    <button id="resetDefaultBtn" type="button" title="清空目前儲存的工作階段，還原為初始預設範本" class="px-2.5 py-2 rounded-xl bg-slate-200 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-300 border border-transparent text-slate-700 font-bold text-xs flex items-center justify-center gap-1 transition cursor-pointer whitespace-nowrap">
-                        <span id="resetDefaultIcon">🔄</span>
-                        <span id="resetDefaultText">恢復預設範本</span>
+                    <button id="restoreSavedBtn" type="button" title="放棄目前未儲存的修改，還原為上次「立即儲存」的版本" class="px-2.5 py-2 rounded-xl bg-slate-200 hover:bg-amber-50 hover:text-amber-800 hover:border-amber-300 border border-transparent text-slate-700 font-bold text-xs flex items-center justify-center gap-1 transition cursor-pointer whitespace-nowrap">
+                        <span id="restoreSavedIcon">↩️</span>
+                        <span id="restoreSavedText">回復儲存版本</span>
                     </button>
 
                     <button id="printBtn" type="button" class="flex-1 px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer whitespace-nowrap">
@@ -625,9 +624,9 @@ B：期待下次見面！</textarea>
             const btnClearTitleStyles = document.getElementById('btnClearTitleStyles');
 
             const saveSessionBtn = document.getElementById('saveSessionBtn');
-            const resetDefaultBtn = document.getElementById('resetDefaultBtn');
-            const resetDefaultIcon = document.getElementById('resetDefaultIcon');
-            const resetDefaultText = document.getElementById('resetDefaultText');
+            const restoreSavedBtn = document.getElementById('restoreSavedBtn');
+            const restoreSavedIcon = document.getElementById('restoreSavedIcon');
+            const restoreSavedText = document.getElementById('restoreSavedText');
             const printBtn = document.getElementById('printBtn');
 
             const toastBox = document.getElementById('toastBox');
@@ -637,7 +636,6 @@ B：期待下次見面！</textarea>
 
             // ==== 狀態管理 ====
             const STORAGE_KEY = 'cueCardGenerator_session_v2';
-            const DEFAULT_SCRIPT = inputArea.value;
 
             let rowsPerPage = 4;           // 4 = 2×4 (8張/頁)，5 = 2×5 (10張/頁)
             let baseFontSize = 15.0;       // 預設字體大小 (0.1px 精度)
@@ -654,9 +652,8 @@ B：期待下次見面！</textarea>
             let rightCardDirty = false;
 
             let toastTimer = null;
-            let autoSaveTimer = null;
-            let resetConfirmTimer = null;
-            let isResetConfirmPending = false;
+            let restoreConfirmTimer = null;
+            let isRestoreConfirmPending = false;
 
             // ==== 工具函式 ====
             function formatFontSize(size) {
@@ -691,15 +688,23 @@ B：期待下次見面！</textarea>
                 }, 3000);
             }
 
-            // ==== 本地儲存 (localStorage) 自動存檔與還原 ====
-            function updateSaveStatusBadge(labelText, isWarning = false) {
+            // ==== 本地儲存 (localStorage) 手動存檔與還原 ====
+            function updateSaveStatusBadge(labelText, tone = 'saved') {
                 saveStatusBadge.textContent = labelText;
-                saveStatusBadge.className = isWarning
-                    ? 'text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 whitespace-nowrap'
-                    : 'text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap';
+                if (tone === 'unsaved') {
+                    saveStatusBadge.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 whitespace-nowrap';
+                } else if (tone === 'empty') {
+                    saveStatusBadge.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 border border-slate-200 whitespace-nowrap';
+                } else {
+                    saveStatusBadge.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap';
+                }
             }
 
-            function saveSessionToStorage(showNotification = false) {
+            function markSessionUnsaved() {
+                updateSaveStatusBadge('📝 尚未儲存', 'unsaved');
+            }
+
+            function saveSessionToStorage(showNotification = true) {
                 try {
                     const timeStr = formatCurrentTimeHHMM();
                     const sessionData = {
@@ -713,25 +718,17 @@ B：期待下次見面！</textarea>
                         savedAt: timeStr
                     };
                     localStorage.setItem(STORAGE_KEY, JSON.stringify(sessionData));
-                    updateSaveStatusBadge(`☁️ 已儲存 ${timeStr}`, false);
+                    updateSaveStatusBadge(`☁️ 已儲存 ${timeStr}`, 'saved');
                     if (showNotification) {
                         showToast('已將目前工作階段儲存至此瀏覽器', 'success');
                     }
                 } catch (err) {
                     console.warn('無法寫入 localStorage:', err);
-                    updateSaveStatusBadge('⚠️ 瀏覽器未允許存檔', true);
+                    updateSaveStatusBadge('⚠️ 瀏覽器未允許存檔', 'unsaved');
                     if (showNotification) {
                         showToast('目前瀏覽器模式不支援本地存檔（例如無痕視窗）', 'error');
                     }
                 }
-            }
-
-            function scheduleAutoSave() {
-                updateSaveStatusBadge('⏳ 儲存中...', false);
-                if (autoSaveTimer) clearTimeout(autoSaveTimer);
-                autoSaveTimer = setTimeout(() => {
-                    saveSessionToStorage(false);
-                }, 400);
             }
 
             function syncUIControlsFromState() {
@@ -764,8 +761,8 @@ B：期待下次見面！</textarea>
                     const raw = localStorage.getItem(STORAGE_KEY);
                     if (!raw) {
                         syncUIControlsFromState();
-                        saveSessionToStorage(false);
-                        return false;
+                        updateSaveStatusBadge('☁️ 尚無存檔', 'empty');
+                        return null;
                     }
                     const parsed = JSON.parse(raw);
                     if (typeof parsed.scriptText === 'string') {
@@ -792,12 +789,13 @@ B：期待下次見面！</textarea>
 
                     syncUIControlsFromState();
                     const timeLabel = parsed.savedAt || formatCurrentTimeHHMM();
-                    updateSaveStatusBadge(`☁️ 已儲存 ${timeLabel}`, false);
-                    return true;
+                    updateSaveStatusBadge(`☁️ 已儲存 ${timeLabel}`, 'saved');
+                    return timeLabel;
                 } catch (err) {
                     console.warn('讀取 localStorage 失敗:', err);
                     syncUIControlsFromState();
-                    return false;
+                    updateSaveStatusBadge('☁️ 尚無存檔', 'empty');
+                    return null;
                 }
             }
 
@@ -835,7 +833,7 @@ B：期待下次見面！</textarea>
                 syncUIControlsFromState();
                 rightCardDirty = false;
                 renderCards({ preserveScroll: true });
-                scheduleAutoSave();
+                markSessionUnsaved();
                 showToast(`已切換為 2 欄 × ${rowsPerPage} 列（每頁 ${getCardsPerPage()} 張）`, 'info');
             }
 
@@ -1101,7 +1099,6 @@ B：期待下次見面！</textarea>
                 let currentCardText = '';
                 let currentCardStartOffset = 0;
                 let currentJoinerBefore = '';
-                let pendingJoiner = '';
                 let runningOffset = 0;
 
                 const pushCurrentCard = (nextJoiner = '\n') => {
@@ -1344,7 +1341,7 @@ B：期待下次見面！</textarea>
                 });
 
                 inputArea.value = fullText;
-                scheduleAutoSave();
+                markSessionUnsaved();
 
                 if (forceReRender && !isComposingIME) {
                     rightCardDirty = false;
@@ -1483,7 +1480,7 @@ B：期待下次見面！</textarea>
                     rightCardDirty = false;
                     renderCards({ preserveScroll: true });
                     lockScrollPositions(savedLeftScrollTop, savedRightScrollTop);
-                    scheduleAutoSave();
+                    markSessionUnsaved();
                     return;
                 }
 
@@ -1497,7 +1494,7 @@ B：期待下次見面！</textarea>
                 cardTitleStyleMap[cardIdx] = currentStyle;
                 renderCards({ preserveScroll: true });
                 lockScrollPositions(savedLeftScrollTop, savedRightScrollTop);
-                scheduleAutoSave();
+                markSessionUnsaved();
             }
 
             btnToggleAutoBold.addEventListener('click', () => {
@@ -1507,7 +1504,7 @@ B：期待下次見面！</textarea>
                 });
                 syncUIControlsFromState();
                 renderCards({ preserveScroll: true });
-                scheduleAutoSave();
+                markSessionUnsaved();
             });
 
             btnToggleAutoHighlight.addEventListener('click', () => {
@@ -1517,7 +1514,7 @@ B：期待下次見面！</textarea>
                 });
                 syncUIControlsFromState();
                 renderCards({ preserveScroll: true });
-                scheduleAutoSave();
+                markSessionUnsaved();
             });
 
             btnClearTitleStyles.addEventListener('click', () => {
@@ -1526,7 +1523,7 @@ B：期待下次見面！</textarea>
                 cardTitleStyleMap = {};
                 syncUIControlsFromState();
                 renderCards({ preserveScroll: true });
-                scheduleAutoSave();
+                markSessionUnsaved();
                 showToast('已清除所有單元標題的加粗與螢光筆樣式', 'info');
             });
 
@@ -1534,7 +1531,7 @@ B：期待下次見面！</textarea>
             inputArea.addEventListener('input', () => {
                 rightCardDirty = false;
                 renderCards({ preserveScroll: true });
-                scheduleAutoSave();
+                markSessionUnsaved();
             });
 
             // 預設字體三向同步控制 (拉霸、數字輸入框、- / + 按鈕，0.1px 精度)
@@ -1549,7 +1546,7 @@ B：期待下次見面！</textarea>
                     globalFontSizeNum.value = formatted;
                 }
                 renderCards({ preserveScroll: true });
-                scheduleAutoSave();
+                markSessionUnsaved();
             }
 
             globalFontSizeInput.addEventListener('input', (e) => {
@@ -1583,7 +1580,7 @@ B：期待下次見面！</textarea>
             resetCardFontsBtn.addEventListener('click', () => {
                 customFontSizes = {};
                 renderCards({ preserveScroll: true });
-                scheduleAutoSave();
+                markSessionUnsaved();
                 showToast('已將所有手卡字級重設為預設大小', 'info');
             });
 
@@ -1592,69 +1589,65 @@ B：期待下次見面！</textarea>
                 window.print();
             });
 
-            // ==== 10. 手動立即儲存與兩段式安全還原預設範本 ====
+            // ==== 10. 手動立即儲存與兩段式安全回復儲存版本 ====
             saveSessionBtn.addEventListener('click', () => {
                 saveSessionToStorage(true);
             });
 
-            resetDefaultBtn.addEventListener('click', () => {
-                if (!isResetConfirmPending) {
-                    isResetConfirmPending = true;
-                    resetDefaultIcon.textContent = '⚠️';
-                    resetDefaultText.textContent = '確定還原？再點一次';
-                    resetDefaultBtn.className = 'px-2.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs flex items-center justify-center gap-1 shadow-sm transition cursor-pointer whitespace-nowrap';
+            function resetRestoreButtonAppearance() {
+                isRestoreConfirmPending = false;
+                restoreSavedIcon.textContent = '↩️';
+                restoreSavedText.textContent = '回復儲存版本';
+                restoreSavedBtn.className = 'px-2.5 py-2 rounded-xl bg-slate-200 hover:bg-amber-50 hover:text-amber-800 hover:border-amber-300 border border-transparent text-slate-700 font-bold text-xs flex items-center justify-center gap-1 transition cursor-pointer whitespace-nowrap';
+            }
 
-                    if (resetConfirmTimer) clearTimeout(resetConfirmTimer);
-                    resetConfirmTimer = setTimeout(() => {
-                        isResetConfirmPending = false;
-                        resetDefaultIcon.textContent = '🔄';
-                        resetDefaultText.textContent = '恢復預設範本';
-                        resetDefaultBtn.className = 'px-2.5 py-2 rounded-xl bg-slate-200 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-300 border border-transparent text-slate-700 font-bold text-xs flex items-center justify-center gap-1 transition cursor-pointer whitespace-nowrap';
+            restoreSavedBtn.addEventListener('click', () => {
+                let raw = null;
+                try {
+                    raw = localStorage.getItem(STORAGE_KEY);
+                } catch (err) {
+                    console.warn('無法存取 localStorage:', err);
+                }
+
+                if (!raw) {
+                    showToast('目前尚無已儲存的版本，請先點擊「立即儲存」', 'error');
+                    return;
+                }
+
+                if (!isRestoreConfirmPending) {
+                    isRestoreConfirmPending = true;
+                    restoreSavedIcon.textContent = '⚠️';
+                    restoreSavedText.textContent = '確定回復？再點一次';
+                    restoreSavedBtn.className = 'px-2.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs flex items-center justify-center gap-1 shadow-sm transition cursor-pointer whitespace-nowrap';
+
+                    if (restoreConfirmTimer) clearTimeout(restoreConfirmTimer);
+                    restoreConfirmTimer = setTimeout(() => {
+                        resetRestoreButtonAppearance();
                     }, 3500);
                     return;
                 }
 
-                // 第二次點擊確認：清除 localStorage 並恢復初始範本與設定
-                if (resetConfirmTimer) clearTimeout(resetConfirmTimer);
-                isResetConfirmPending = false;
-                resetDefaultIcon.textContent = '🔄';
-                resetDefaultText.textContent = '恢復預設範本';
-                resetDefaultBtn.className = 'px-2.5 py-2 rounded-xl bg-slate-200 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-300 border border-transparent text-slate-700 font-bold text-xs flex items-center justify-center gap-1 transition cursor-pointer whitespace-nowrap';
+                // 第二次點擊確認：從 localStorage 載回上次手動儲存的工作階段
+                if (restoreConfirmTimer) clearTimeout(restoreConfirmTimer);
+                resetRestoreButtonAppearance();
 
-                try {
-                    localStorage.removeItem(STORAGE_KEY);
-                } catch (err) {
-                    console.warn('清除 localStorage 失敗:', err);
-                }
-
-                inputArea.value = DEFAULT_SCRIPT;
-                rowsPerPage = 4;
-                baseFontSize = 15.0;
                 customFontSizes = {};
                 cardTitleStyleMap = {};
-                autoTitleBold = true;
-                autoTitleHighlight = true;
                 activeCardIndex = 1;
                 rightCardDirty = false;
 
-                syncUIControlsFromState();
+                const restoredTime = loadSessionFromStorage();
                 renderCards({ preserveScroll: false });
-                updateSaveStatusBadge('☁️ 已恢復預設範本', false);
-                showToast('已清空本機工作階段並恢復為預設範本', 'info');
-            });
-
-            window.addEventListener('beforeunload', () => {
-                if (autoSaveTimer) {
-                    clearTimeout(autoSaveTimer);
-                    saveSessionToStorage(false);
+                if (restoredTime) {
+                    showToast(`已回復至上次儲存的版本（${restoredTime}）`, 'success');
                 }
             });
 
             // ==== 11. 初始化 ====
-            const restored = loadSessionFromStorage();
+            const restoredTime = loadSessionFromStorage();
             renderCards({ preserveScroll: false });
-            if (restored) {
-                showToast('已自動還原上次編輯的工作階段', 'info');
+            if (restoredTime) {
+                showToast(`已載入上次儲存的工作階段（${restoredTime}）`, 'info');
             }
         })();
     </script>
