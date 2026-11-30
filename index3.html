@@ -1,0 +1,1662 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>手卡小工具</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap');
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', 'Noto Sans TC', "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, sans-serif;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #f1f5f9;
+            color: #0f172a;
+        }
+
+        /* 主容器：左右雙欄可自由拖曳調整寬度 */
+        .app-container {
+            display: flex;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .left-panel {
+            width: 41%;
+            min-width: 330px;
+            max-width: 72%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            background-color: #ffffff;
+            border-right: 1px solid #cbd5e1;
+            z-index: 10;
+        }
+
+        /* 中間垂直拖曳分隔條 */
+        .resizer {
+            width: 8px;
+            cursor: col-resize;
+            background-color: #e2e8f0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background-color 0.18s ease;
+            z-index: 20;
+            user-select: none;
+            flex-shrink: 0;
+        }
+
+        .resizer:hover,
+        .resizer.dragging {
+            background-color: #3b82f6;
+        }
+
+        .resizer::after {
+            content: "⋮";
+            color: #64748b;
+            font-size: 14px;
+            font-weight: 700;
+        }
+
+        .resizer:hover::after,
+        .resizer.dragging::after {
+            color: #ffffff;
+        }
+
+        .right-panel {
+            flex: 1;
+            min-width: 320px;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            background-color: #e2e8f0;
+            overflow: hidden;
+        }
+
+        /* 右側 A4 畫布捲動容器 */
+        #previewContainer {
+            flex: 1;
+            overflow-y: auto;
+            overflow-x: auto;
+            padding: 22px 20px 64px 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 26px;
+        }
+
+        /* A4 標準實體尺寸畫布 (210mm × 297mm) */
+        .a4-page {
+            width: 210mm;
+            height: 297mm;
+            min-height: 297mm;
+            background: #ffffff;
+            box-shadow: 0 12px 28px -6px rgba(15, 23, 42, 0.16), 0 4px 10px -4px rgba(15, 23, 42, 0.08);
+            padding: 6mm;
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            border-radius: 4px;
+            position: relative;
+            flex-shrink: 0;
+        }
+
+        /* 2×4 (8張/頁) 與 2×5 (10張/頁) 網格切換 */
+        .a4-page.layout-2x4 {
+            grid-template-rows: repeat(4, 1fr);
+        }
+
+        .a4-page.layout-2x5 {
+            grid-template-rows: repeat(5, 1fr);
+        }
+
+        /* 單張手卡格：虛線裁切邊框 + 預留底部空間給 Card N 頁碼 */
+        .cue-card {
+            border: 1px dashed #cbd5e1;
+            padding: 12px 14px 24px 14px;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            background-color: #ffffff;
+            transition: box-shadow 0.15s ease, background-color 0.15s ease;
+        }
+
+        .cue-card:hover {
+            background-color: #fafaf9;
+        }
+
+        .cue-card.active-card {
+            box-shadow: inset 0 0 0 2px #3b82f6;
+            background-color: #f8fafc;
+        }
+
+        .cue-card.empty-slot {
+            background-color: #ffffff;
+            pointer-events: none;
+        }
+
+        /* 可直接雙向編輯的手卡文字區塊 */
+        .card-content {
+            width: 100%;
+            height: 100%;
+            outline: none;
+            font-family: "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+            line-height: 1.45;
+            letter-spacing: 0.02em;
+            color: #0f172a;
+            word-break: break-word;
+            overflow-wrap: break-word;
+            white-space: pre-wrap;
+            overflow: hidden;
+            cursor: text;
+        }
+
+        /* 單元標題樣式 */
+        .unit-title-span {
+            display: inline;
+            border-radius: 3px;
+            padding: 0 2px;
+        }
+
+        .title-bold {
+            font-weight: 700;
+        }
+
+        .title-highlight {
+            background-color: #fef08a;
+            border-radius: 2px;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+
+        /* 右下角固定頁碼：Card 1, Card 2... */
+        .card-page-num {
+            position: absolute;
+            bottom: 6px;
+            right: 10px;
+            font-size: 11px;
+            font-weight: 700;
+            color: #334155;
+            pointer-events: none;
+            user-select: none;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            background-color: rgba(255, 255, 255, 0.92);
+            padding: 0 3px;
+            border-radius: 3px;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+
+        /* 每張手卡右上角懸停微調工具列 */
+        .card-floating-toolbar {
+            position: absolute;
+            top: 4px;
+            right: 6px;
+            display: flex;
+            align-items: center;
+            gap: 2px;
+            background: rgba(255, 255, 255, 0.96);
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            padding: 2px 5px;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.15s ease;
+            z-index: 15;
+        }
+
+        .cue-card:hover .card-floating-toolbar,
+        .cue-card.active-card .card-floating-toolbar,
+        .cue-card:focus-within .card-floating-toolbar {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .mini-btn {
+            font-size: 11px;
+            font-weight: 700;
+            padding: 1px 5px;
+            border-radius: 5px;
+            color: #334155;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            cursor: pointer;
+            line-height: 1.35;
+            transition: all 0.12s ease;
+        }
+
+        .mini-btn:hover {
+            background: #e2e8f0;
+            color: #0f172a;
+        }
+
+        .mini-btn.active-style {
+            background: #dbeafe;
+            border-color: #93c5fd;
+            color: #1d4ed8;
+        }
+
+        /* 程序快速跳轉膠囊按鈕 */
+        .unit-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 10px;
+            font-size: 12px;
+            font-weight: 600;
+            border-radius: 9999px;
+            background-color: #f1f5f9;
+            color: #334155;
+            border: 1px solid #cbd5e1;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: all 0.15s ease;
+        }
+
+        .unit-pill:hover {
+            background-color: #e0f2fe;
+            border-color: #7dd3fc;
+            color: #0369a1;
+        }
+
+        .unit-pill.active {
+            background-color: #2563eb;
+            border-color: #2563eb;
+            color: #ffffff;
+        }
+
+        /* 隱藏字元測量沙盒：與實際卡片像素寬高、內距、字型 100% 同步 */
+        #measureSandbox {
+            position: fixed;
+            top: -9999px;
+            left: -9999px;
+            width: calc((210mm - 12mm) / 2);
+            height: calc((297mm - 12mm) / 4);
+            padding: 12px 14px 24px 14px;
+            border: 1px dashed transparent;
+            visibility: hidden;
+            pointer-events: none;
+            z-index: -1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        #measureContent {
+            width: 100%;
+            height: 100%;
+            font-family: "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+            line-height: 1.45;
+            letter-spacing: 0.02em;
+            word-break: break-word;
+            overflow-wrap: break-word;
+            white-space: pre-wrap;
+            overflow: hidden;
+        }
+
+        /* 細緻捲軸樣式 */
+        .custom-scroll::-webkit-scrollbar {
+            height: 6px;
+            width: 6px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background-color: #cbd5e1;
+            border-radius: 9999px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb:hover {
+            background-color: #94a3b8;
+        }
+
+        /* 輕量通知訊息框 (取代 alert) */
+        #toastBox {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            z-index: 9999;
+            pointer-events: none;
+            transition: opacity 0.25s ease, transform 0.25s ease;
+            opacity: 0;
+            transform: translateY(12px);
+        }
+
+        #toastBox.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* 行動裝置自適應堆疊 */
+        @media (max-width: 768px) {
+            body {
+                overflow: auto;
+            }
+            .app-container {
+                flex-direction: column;
+                height: auto;
+                min-height: 100vh;
+            }
+            .left-panel {
+                width: 100% !important;
+                max-width: 100%;
+                height: auto;
+                min-height: 62vh;
+                border-right: none;
+                border-bottom: 1px solid #cbd5e1;
+            }
+            .resizer {
+                display: none;
+            }
+            .right-panel {
+                width: 100%;
+                min-height: 68vh;
+            }
+        }
+
+        /* 專屬列印樣式 (@media print) */
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 0;
+            }
+
+            html, body {
+                width: 210mm;
+                height: auto;
+                overflow: visible !important;
+                background: #ffffff !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+
+            .no-print,
+            .left-panel,
+            .resizer,
+            .right-toolbar,
+            .card-floating-toolbar,
+            #toastBox {
+                display: none !important;
+            }
+
+            .app-container,
+            .right-panel,
+            #previewContainer {
+                display: block !important;
+                width: 100% !important;
+                height: auto !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                overflow: visible !important;
+                background: transparent !important;
+                min-height: 0 !important;
+            }
+
+            .a4-page {
+                width: 210mm !important;
+                height: 297mm !important;
+                margin: 0 !important;
+                padding: 6mm !important;
+                box-shadow: none !important;
+                border-radius: 0 !important;
+                page-break-after: always;
+                break-after: page;
+            }
+
+            .a4-page:last-child {
+                page-break-after: auto;
+                break-after: auto;
+            }
+
+            .cue-card {
+                border: 1px dashed #cbd5e1 !important;
+                background-color: transparent !important;
+                box-shadow: none !important;
+            }
+
+            .cue-card.active-card {
+                background-color: transparent !important;
+                box-shadow: none !important;
+            }
+
+            .card-page-num {
+                color: #334155 !important;
+                font-size: 11px !important;
+                font-weight: 700 !important;
+                background-color: transparent !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+
+            .title-highlight {
+                background-color: #fef08a !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 隱藏字元測量沙盒：精準計算單張卡片最大容納字元數 -->
+    <div id="measureSandbox" aria-hidden="true">
+        <div id="measureContent"></div>
+    </div>
+
+    <!-- 輕量通知訊息框 -->
+    <div id="toastBox" role="status" aria-live="polite">
+        <div id="toastInner" class="px-4 py-2.5 rounded-xl shadow-lg text-sm font-semibold flex items-center gap-2 bg-slate-800 text-white">
+            <span id="toastIcon">✅</span>
+            <span id="toastMessage">已儲存工作階段</span>
+        </div>
+    </div>
+
+    <div class="app-container" id="appContainer">
+        <!-- ================= 左側面板：文稿編輯與控制區 ================= -->
+        <aside class="left-panel no-print" id="leftPanel">
+            <!-- 標題與自動儲存狀態列 -->
+            <header class="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between bg-slate-50 shrink-0 gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                    <span class="text-xl" aria-hidden="true">🗂️</span>
+                    <div class="min-w-0">
+                        <h1 class="text-base font-bold text-slate-800 leading-tight">手卡排版小工具</h1>
+                        <p class="text-[11px] text-slate-500 truncate">Power By Xun</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <span id="saveStatusBadge" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap" title="資料自動儲存在此瀏覽器本地空間">☁️ 已儲存 --:--</span>
+                    <span id="cardCountBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-blue-100 text-blue-700 whitespace-nowrap">共 1 張 (1 頁)</span>
+                </div>
+            </header>
+
+            <!-- 💡 使用者小撇步 (精緻 12px 字級並保留左側圓點標示) -->
+            <section class="mx-4 mt-2.5 p-2.5 rounded-xl bg-blue-50/90 border border-blue-200 shadow-sm shrink-0">
+                <div class="font-bold text-blue-800 flex items-center gap-1 text-xs mb-1">
+                    <span>💡 使用者小撇步</span>
+                </div>
+                <ul class="list-disc pl-4 text-xs leading-snug space-y-1 text-slate-600" style="list-style-type: disc; padding-left: 1.25rem; font-size: 12px; line-height: 1.5;">
+                    <li>●程序名稱、［程序名稱］或 【單元名稱】，開頭的段落，會自動強制換一張新手卡。</li>
+                    <li>右側預覽區的卡片可以直接點擊修改文字，修改內容會自動同步回左側輸入框。</li>
+                    <li>點擊「列印 / 匯出 PDF」後會生成輔助裁切線，印出後十字對齊裁切即可。</li>
+                </ul>
+            </section>
+
+            <!-- 主文稿輸入區 -->
+            <div class="flex-1 px-4 py-2.5 flex flex-col min-h-0">
+                <textarea id="inputArea" class="w-full flex-1 p-3.5 rounded-xl border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 outline-none resize-none text-sm leading-relaxed text-slate-800 shadow-inner bg-white custom-scroll" placeholder="請在此貼上或輸入主持稿...">
+●程序A
+A：大家好!
+B：大家好！
+[程序B]
+A：謝謝以上分享人員!
+B：讓我們再次掌聲謝謝他們
+【程序C】
+A：以上恭喜大家!
+B：期待下次見面！</textarea>
+            </div>
+
+            <!-- 左側底部精簡控制列 -->
+            <footer class="px-4 py-3 border-t border-slate-200 bg-slate-50 space-y-2 shrink-0">
+                <!-- 第一排：版型格數切換 (2×4 / 2×5) -->
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-bold text-slate-700 whitespace-nowrap">手卡版型：</span>
+                    <div class="flex-1 flex items-center p-0.5 rounded-xl bg-slate-200/80 border border-slate-300/70 gap-1">
+                        <button id="layoutBtn2x4" type="button" class="flex-1 px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer bg-white text-blue-700 shadow-sm">
+                            2 欄 × 4 列 (8張)
+                        </button>
+                        <button id="layoutBtn2x5" type="button" class="flex-1 px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer text-slate-600 hover:text-slate-900">
+                            2 欄 × 5 列 (10張)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 第二排：預設字體三向同步微調 (10.0 ~ 26.0，預設 15.0px，0.1px 刻度) + 重設單卡字級 -->
+                <div class="flex items-center justify-between gap-1.5 flex-wrap">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        <label for="globalFontSize" class="text-xs font-bold text-slate-700 whitespace-nowrap">預設字體：</label>
+                        <input type="range" id="globalFontSize" min="10" max="26" step="0.1" value="15.0" class="w-20 sm:w-24 accent-blue-600 cursor-pointer">
+                        <div class="inline-flex items-center rounded-lg border border-slate-300 bg-white overflow-hidden shadow-sm">
+                            <button id="globalFontDecBtn" type="button" title="縮小預設字體 (-0.1px)" class="px-2 py-0.5 text-xs font-bold text-slate-700 hover:bg-slate-100 active:bg-slate-200 transition cursor-pointer select-none">-</button>
+                            <input type="number" id="globalFontSizeNum" min="10" max="26" step="0.1" value="15.0" aria-label="直接輸入預設字體大小" class="w-12 text-center text-xs font-bold font-mono text-blue-700 border-x border-slate-200 py-0.5 outline-none focus:bg-blue-50">
+                            <button id="globalFontIncBtn" type="button" title="放大預設字體 (+0.1px)" class="px-2 py-0.5 text-xs font-bold text-slate-700 hover:bg-slate-100 active:bg-slate-200 transition cursor-pointer select-none">+</button>
+                        </div>
+                        <span class="text-[11px] font-mono text-slate-500">px</span>
+                    </div>
+                    <button id="resetCardFontsBtn" type="button" class="text-[11px] px-2 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold transition cursor-pointer whitespace-nowrap" title="清除個別手卡的自訂字級，統一恢復為預設字體">
+                        重設單卡字級
+                    </button>
+                </div>
+
+                <!-- 第三排：標題樣式全域開關 (標題自動加粗 / 標題自動螢光筆 / 清除標題樣式) -->
+                <div class="flex items-center justify-between gap-1.5 flex-wrap">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        <button id="btnToggleAutoBold" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-blue-300 bg-blue-50 text-blue-700 transition cursor-pointer">
+                            🅱️ 標題自動加粗：開
+                        </button>
+                        <button id="btnToggleAutoHighlight" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-amber-300 bg-yellow-100 text-amber-900 transition cursor-pointer">
+                            🖍️ 標題自動螢光筆：開
+                        </button>
+                    </div>
+                    <button id="btnClearTitleStyles" type="button" class="text-[11px] px-2 py-1 rounded-lg bg-white hover:bg-rose-50 hover:text-rose-700 hover:border-rose-300 border border-slate-300 text-slate-600 font-semibold transition cursor-pointer whitespace-nowrap" title="關閉全域與所有單卡的標題加粗與螢光筆">
+                        清除標題樣式
+                    </button>
+                </div>
+
+                <!-- 第四排：工作階段儲存、恢復預設範本與列印/匯出 PDF -->
+                <div class="flex items-center gap-1.5 pt-0.5">
+                    <button id="saveSessionBtn" type="button" title="立即將目前稿件、版型與字級設定儲存至瀏覽器" class="px-2.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-xs flex items-center justify-center gap-1 shadow-sm transition cursor-pointer whitespace-nowrap">
+                        <span>☁️</span>
+                        <span>立即儲存</span>
+                    </button>
+
+                    <button id="resetDefaultBtn" type="button" title="清空目前儲存的工作階段，還原為初始預設範本" class="px-2.5 py-2 rounded-xl bg-slate-200 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-300 border border-transparent text-slate-700 font-bold text-xs flex items-center justify-center gap-1 transition cursor-pointer whitespace-nowrap">
+                        <span id="resetDefaultIcon">🔄</span>
+                        <span id="resetDefaultText">恢復預設範本</span>
+                    </button>
+
+                    <button id="printBtn" type="button" class="flex-1 px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer whitespace-nowrap">
+                        <span>🖨️</span>
+                        <span>列印 / 匯出 PDF</span>
+                    </button>
+                </div>
+            </footer>
+        </aside>
+
+        <!-- 中間：可拖曳垂直分隔條 -->
+        <div class="resizer no-print" id="dragResizer" title="左右拖曳調整編輯區與預覽區寬度"></div>
+
+        <!-- ================= 右側面板：程序快速跳轉列與 A4 即時預覽區 ================= -->
+        <main class="right-panel" id="rightPanel">
+            <!-- 頂部黏性程序快速跳轉列 (列印時自動隱藏) -->
+            <div class="right-toolbar no-print sticky top-0 px-4 py-2 bg-white border-b border-slate-300 flex items-center justify-between gap-3 shadow-sm z-20 shrink-0">
+                <div class="flex items-center gap-2 min-w-0 flex-1">
+                    <span class="text-xs font-bold text-slate-600 whitespace-nowrap shrink-0"> 程序：</span>
+                    <div id="unitNavBar" class="flex items-center gap-1.5 overflow-x-auto py-0.5 custom-scroll"></div>
+                </div>
+                <div class="hidden xl:flex items-center gap-2 shrink-0 text-[11px] text-slate-500">
+                    <span id="activeCardStatus" class="font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200">Card 1</span>
+                    <span>懸停卡片右上角可微調單卡字級 (<code class="font-bold text-slate-700">A-</code>/<code class="font-bold text-slate-700">A+</code>)</span>
+                </div>
+            </div>
+
+            <!-- A4 畫布預覽容器 -->
+            <div id="previewContainer" class="custom-scroll"></div>
+        </main>
+    </div>
+
+    <script>
+        (function () {
+            'use strict';
+
+            // ==== DOM 參照 ====
+            const appContainer = document.getElementById('appContainer');
+            const leftPanel = document.getElementById('leftPanel');
+            const dragResizer = document.getElementById('dragResizer');
+            const inputArea = document.getElementById('inputArea');
+            const previewContainer = document.getElementById('previewContainer');
+            const measureSandbox = document.getElementById('measureSandbox');
+            const measureContent = document.getElementById('measureContent');
+            const unitNavBar = document.getElementById('unitNavBar');
+            const cardCountBadge = document.getElementById('cardCountBadge');
+            const activeCardStatus = document.getElementById('activeCardStatus');
+            const saveStatusBadge = document.getElementById('saveStatusBadge');
+
+            const layoutBtn2x4 = document.getElementById('layoutBtn2x4');
+            const layoutBtn2x5 = document.getElementById('layoutBtn2x5');
+            const globalFontSizeInput = document.getElementById('globalFontSize');
+            const globalFontSizeNum = document.getElementById('globalFontSizeNum');
+            const globalFontDecBtn = document.getElementById('globalFontDecBtn');
+            const globalFontIncBtn = document.getElementById('globalFontIncBtn');
+            const resetCardFontsBtn = document.getElementById('resetCardFontsBtn');
+
+            const btnToggleAutoBold = document.getElementById('btnToggleAutoBold');
+            const btnToggleAutoHighlight = document.getElementById('btnToggleAutoHighlight');
+            const btnClearTitleStyles = document.getElementById('btnClearTitleStyles');
+
+            const saveSessionBtn = document.getElementById('saveSessionBtn');
+            const resetDefaultBtn = document.getElementById('resetDefaultBtn');
+            const resetDefaultIcon = document.getElementById('resetDefaultIcon');
+            const resetDefaultText = document.getElementById('resetDefaultText');
+            const printBtn = document.getElementById('printBtn');
+
+            const toastBox = document.getElementById('toastBox');
+            const toastInner = document.getElementById('toastInner');
+            const toastIcon = document.getElementById('toastIcon');
+            const toastMessage = document.getElementById('toastMessage');
+
+            // ==== 狀態管理 ====
+            const STORAGE_KEY = 'cueCardGenerator_session_v2';
+            const DEFAULT_SCRIPT = inputArea.value;
+
+            let rowsPerPage = 4;           // 4 = 2×4 (8張/頁)，5 = 2×5 (10張/頁)
+            let baseFontSize = 15.0;       // 預設字體大小 (0.1px 精度)
+            let customFontSizes = {};      // 各張手卡獨立字體覆寫 { cardIndex: float }
+            let cardTitleStyleMap = {};    // 各張手卡標題樣式覆寫 { cardIndex: { bold, highlight } }
+            let autoTitleBold = true;      // 標題自動加粗
+            let autoTitleHighlight = true; // 標題自動螢光筆 (#fef08a)
+
+            let activeCardIndex = 1;
+            let totalCardsCount = 0;
+            let totalPagesCount = 0;
+            let cardStartOffsets = {};
+            let isComposingIME = false;
+            let rightCardDirty = false;
+
+            let toastTimer = null;
+            let autoSaveTimer = null;
+            let resetConfirmTimer = null;
+            let isResetConfirmPending = false;
+
+            // ==== 工具函式 ====
+            function formatFontSize(size) {
+                return Number(size).toFixed(1);
+            }
+
+            function getCardsPerPage() {
+                return 2 * rowsPerPage;
+            }
+
+            function formatCurrentTimeHHMM() {
+                const now = new Date();
+                return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+            }
+
+            function showToast(message, type = 'success') {
+                if (toastTimer) clearTimeout(toastTimer);
+                toastMessage.textContent = message;
+                if (type === 'error') {
+                    toastIcon.textContent = '⚠️';
+                    toastInner.className = 'px-4 py-2.5 rounded-xl shadow-lg text-sm font-semibold flex items-center gap-2 bg-rose-600 text-white';
+                } else if (type === 'info') {
+                    toastIcon.textContent = 'ℹ️';
+                    toastInner.className = 'px-4 py-2.5 rounded-xl shadow-lg text-sm font-semibold flex items-center gap-2 bg-blue-600 text-white';
+                } else {
+                    toastIcon.textContent = '✅';
+                    toastInner.className = 'px-4 py-2.5 rounded-xl shadow-lg text-sm font-semibold flex items-center gap-2 bg-slate-800 text-white';
+                }
+                toastBox.classList.add('show');
+                toastTimer = setTimeout(() => {
+                    toastBox.classList.remove('show');
+                }, 3000);
+            }
+
+            // ==== 本地儲存 (localStorage) 自動存檔與還原 ====
+            function updateSaveStatusBadge(labelText, isWarning = false) {
+                saveStatusBadge.textContent = labelText;
+                saveStatusBadge.className = isWarning
+                    ? 'text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 whitespace-nowrap'
+                    : 'text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap';
+            }
+
+            function saveSessionToStorage(showNotification = false) {
+                try {
+                    const timeStr = formatCurrentTimeHHMM();
+                    const sessionData = {
+                        scriptText: inputArea.value,
+                        rowsPerPage: rowsPerPage,
+                        baseFontSize: baseFontSize,
+                        customFontSizes: customFontSizes,
+                        cardTitleStyleMap: cardTitleStyleMap,
+                        autoTitleBold: autoTitleBold,
+                        autoTitleHighlight: autoTitleHighlight,
+                        savedAt: timeStr
+                    };
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(sessionData));
+                    updateSaveStatusBadge(`☁️ 已儲存 ${timeStr}`, false);
+                    if (showNotification) {
+                        showToast('已將目前工作階段儲存至此瀏覽器', 'success');
+                    }
+                } catch (err) {
+                    console.warn('無法寫入 localStorage:', err);
+                    updateSaveStatusBadge('⚠️ 瀏覽器未允許存檔', true);
+                    if (showNotification) {
+                        showToast('目前瀏覽器模式不支援本地存檔（例如無痕視窗）', 'error');
+                    }
+                }
+            }
+
+            function scheduleAutoSave() {
+                updateSaveStatusBadge('⏳ 儲存中...', false);
+                if (autoSaveTimer) clearTimeout(autoSaveTimer);
+                autoSaveTimer = setTimeout(() => {
+                    saveSessionToStorage(false);
+                }, 400);
+            }
+
+            function syncUIControlsFromState() {
+                // 1. 同步隱藏測量沙盒高度與版型切換按鈕
+                measureSandbox.style.height = `calc((297mm - 12mm) / ${rowsPerPage})`;
+                const activeCls = 'flex-1 px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer bg-white text-blue-700 shadow-sm';
+                const inactiveCls = 'flex-1 px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer text-slate-600 hover:text-slate-900';
+                layoutBtn2x4.className = rowsPerPage === 4 ? activeCls : inactiveCls;
+                layoutBtn2x5.className = rowsPerPage === 5 ? activeCls : inactiveCls;
+
+                // 2. 同步三向預設字體控制項
+                const formattedFont = formatFontSize(baseFontSize);
+                globalFontSizeInput.value = formattedFont;
+                globalFontSizeNum.value = formattedFont;
+
+                // 3. 同步標題自動加粗 / 標題自動螢光筆按鈕狀態
+                btnToggleAutoBold.textContent = autoTitleBold ? '🅱️ 標題自動加粗：開' : '🅱️ 標題自動加粗：關';
+                btnToggleAutoBold.className = autoTitleBold
+                    ? 'px-2.5 py-1 rounded-lg text-[11px] font-bold border border-blue-300 bg-blue-50 text-blue-700 transition cursor-pointer'
+                    : 'px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-300 bg-white text-slate-500 hover:bg-slate-100 transition cursor-pointer';
+
+                btnToggleAutoHighlight.textContent = autoTitleHighlight ? '🖍️ 標題自動螢光筆：開' : '🖍️ 標題自動螢光筆：關';
+                btnToggleAutoHighlight.className = autoTitleHighlight
+                    ? 'px-2.5 py-1 rounded-lg text-[11px] font-bold border border-amber-300 bg-yellow-100 text-amber-900 transition cursor-pointer'
+                    : 'px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-300 bg-white text-slate-500 hover:bg-slate-100 transition cursor-pointer';
+            }
+
+            function loadSessionFromStorage() {
+                try {
+                    const raw = localStorage.getItem(STORAGE_KEY);
+                    if (!raw) {
+                        syncUIControlsFromState();
+                        saveSessionToStorage(false);
+                        return false;
+                    }
+                    const parsed = JSON.parse(raw);
+                    if (typeof parsed.scriptText === 'string') {
+                        inputArea.value = parsed.scriptText;
+                    }
+                    if (parsed.rowsPerPage === 4 || parsed.rowsPerPage === 5) {
+                        rowsPerPage = parsed.rowsPerPage;
+                    }
+                    if (typeof parsed.baseFontSize === 'number' && !Number.isNaN(parsed.baseFontSize)) {
+                        baseFontSize = Math.max(10.0, Math.min(26.0, Math.round(parsed.baseFontSize * 10) / 10));
+                    }
+                    if (parsed.customFontSizes && typeof parsed.customFontSizes === 'object') {
+                        customFontSizes = parsed.customFontSizes;
+                    }
+                    if (parsed.cardTitleStyleMap && typeof parsed.cardTitleStyleMap === 'object') {
+                        cardTitleStyleMap = parsed.cardTitleStyleMap;
+                    }
+                    if (typeof parsed.autoTitleBold === 'boolean') {
+                        autoTitleBold = parsed.autoTitleBold;
+                    }
+                    if (typeof parsed.autoTitleHighlight === 'boolean') {
+                        autoTitleHighlight = parsed.autoTitleHighlight;
+                    }
+
+                    syncUIControlsFromState();
+                    const timeLabel = parsed.savedAt || formatCurrentTimeHHMM();
+                    updateSaveStatusBadge(`☁️ 已儲存 ${timeLabel}`, false);
+                    return true;
+                } catch (err) {
+                    console.warn('讀取 localStorage 失敗:', err);
+                    syncUIControlsFromState();
+                    return false;
+                }
+            }
+
+            // ==== 1. 左右分欄寬度拖曳 ====
+            let isResizing = false;
+
+            dragResizer.addEventListener('mousedown', (e) => {
+                isResizing = true;
+                dragResizer.classList.add('dragging');
+                document.body.style.cursor = 'col-resize';
+                document.body.style.userSelect = 'none';
+                e.preventDefault();
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (!isResizing) return;
+                const rect = appContainer.getBoundingClientRect();
+                let pct = ((e.clientX - rect.left) / rect.width) * 100;
+                pct = Math.max(24, Math.min(72, pct));
+                leftPanel.style.width = `${pct}%`;
+            });
+
+            window.addEventListener('mouseup', () => {
+                if (!isResizing) return;
+                isResizing = false;
+                dragResizer.classList.remove('dragging');
+                document.body.style.cursor = '';
+                document.body.style.userSelect = '';
+            });
+
+            // ==== 2. 版型切換 (2×4 與 2×5) ====
+            function setLayoutRows(newRows) {
+                if (rowsPerPage === newRows) return;
+                rowsPerPage = newRows;
+                syncUIControlsFromState();
+                rightCardDirty = false;
+                renderCards({ preserveScroll: true });
+                scheduleAutoSave();
+                showToast(`已切換為 2 欄 × ${rowsPerPage} 列（每頁 ${getCardsPerPage()} 張）`, 'info');
+            }
+
+            layoutBtn2x4.addEventListener('click', () => setLayoutRows(4));
+            layoutBtn2x5.addEventListener('click', () => setLayoutRows(5));
+
+            // ==== 3. 單元標題偵測與 HTML 樣式生成 ====
+            function isUnitTitleLine(lineText) {
+                if (!lineText) return false;
+                const trimmed = lineText.trimStart();
+                return (
+                    trimmed.startsWith('●') ||
+                    trimmed.startsWith('［') ||
+                    trimmed.startsWith('[') ||
+                    trimmed.startsWith('【')
+                );
+            }
+
+            function getCardTitleStyle(cardIdx) {
+                if (cardTitleStyleMap[cardIdx]) {
+                    return cardTitleStyleMap[cardIdx];
+                }
+                return {
+                    bold: autoTitleBold,
+                    highlight: autoTitleHighlight
+                };
+            }
+
+            function escapeHTML(str) {
+                return str
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;');
+            }
+
+            function buildCardInnerHTML(cardText, cardIdx) {
+                if (!cardText) return '';
+                const lines = cardText.split('\n');
+                const firstLine = lines[0];
+
+                if (isUnitTitleLine(firstLine)) {
+                    const styleObj = getCardTitleStyle(cardIdx);
+                    const classes = ['unit-title-span'];
+                    if (styleObj.bold) classes.push('title-bold');
+                    if (styleObj.highlight) classes.push('title-highlight');
+
+                    const firstHTML = `<span class="${classes.join(' ')}" data-unit-title="true">${escapeHTML(firstLine)}</span>`;
+                    const restHTML = lines.slice(1).map(escapeHTML).join('\n');
+                    return restHTML.length > 0 ? `${firstHTML}\n${restHTML}` : firstHTML;
+                }
+
+                return escapeHTML(cardText);
+            }
+
+            // ==== 4. 字元級二元搜尋滿版推延演算法 ====
+            function testTextOverflow(candidateText, fontSize, cardIdx) {
+                measureContent.style.fontSize = `${fontSize}px`;
+                measureContent.innerHTML = buildCardInnerHTML(candidateText, cardIdx);
+                return measureContent.scrollHeight > measureContent.clientHeight + 1;
+            }
+
+            function isElementOverflowing(el) {
+                return el.scrollHeight > el.clientHeight + 2;
+            }
+
+            /**
+             * 在固定字級下，使用二元搜尋法計算單張手卡最多可容納的字元數。
+             * 絕不自動縮小字體，超出容量的字元自動推延至下一張卡片。
+             */
+            function findMaxFittingChars(existingText, newLineText, fontSize, cardIdx) {
+                const prefix = existingText ? existingText + '\n' : '';
+                if (!testTextOverflow(prefix + newLineText, fontSize, cardIdx)) {
+                    return newLineText.length;
+                }
+
+                if (existingText && testTextOverflow(prefix + newLineText.slice(0, 1), fontSize, cardIdx)) {
+                    return 0;
+                }
+
+                let low = 1;
+                let high = newLineText.length;
+                let best = 1;
+
+                while (low <= high) {
+                    const mid = Math.floor((low + high) / 2);
+                    if (!testTextOverflow(prefix + newLineText.slice(0, mid), fontSize, cardIdx)) {
+                        best = mid;
+                        low = mid + 1;
+                    } else {
+                        high = mid - 1;
+                    }
+                }
+                return best;
+            }
+
+            // ==== 5. DOM 純文字擷取與游標偏移讀寫 ====
+            function extractTextFromCard(element) {
+                let result = '';
+                const children = element.childNodes;
+                for (let i = 0; i < children.length; i++) {
+                    const node = children[i];
+                    if (node.nodeType === Node.TEXT_NODE) {
+                        result += node.textContent;
+                    } else if (node.nodeName === 'BR') {
+                        result += '\n';
+                    } else if (node.nodeName === 'DIV' || node.nodeName === 'P') {
+                        if (result.length > 0 && !result.endsWith('\n')) {
+                            result += '\n';
+                        }
+                        result += extractTextFromCard(node);
+                    } else {
+                        result += extractTextFromCard(node);
+                    }
+                }
+                return result;
+            }
+
+            function getCursorOffsetInCard(cardEl) {
+                const sel = window.getSelection();
+                if (!sel || sel.rangeCount === 0) return 0;
+                const range = sel.getRangeAt(0);
+                const preRange = range.cloneRange();
+                preRange.selectNodeContents(cardEl);
+                preRange.setEnd(range.endContainer, range.endOffset);
+                return preRange.toString().length;
+            }
+
+            function setCursorInCard(cardEl, targetOffset) {
+                const sel = window.getSelection();
+                if (!sel) return;
+                const range = document.createRange();
+                let current = 0;
+                let placed = false;
+
+                function walk(node) {
+                    if (placed) return;
+                    if (node.nodeType === Node.TEXT_NODE) {
+                        const next = current + node.length;
+                        if (targetOffset <= next) {
+                            range.setStart(node, Math.max(0, targetOffset - current));
+                            range.collapse(true);
+                            placed = true;
+                        } else {
+                            current = next;
+                        }
+                    } else if (node.nodeName === 'BR') {
+                        current += 1;
+                    } else {
+                        for (let i = 0; i < node.childNodes.length; i++) {
+                            walk(node.childNodes[i]);
+                            if (placed) return;
+                        }
+                    }
+                }
+
+                walk(cardEl);
+
+                if (!placed) {
+                    range.selectNodeContents(cardEl);
+                    range.collapse(false);
+                }
+
+                sel.removeAllRanges();
+                sel.addRange(range);
+            }
+
+            // ==== 6. 雙向捲動位置鎖定與程序快速跳轉 ====
+            function lockScrollPositions(leftTop, rightTop) {
+                inputArea.scrollTop = leftTop;
+                previewContainer.scrollTop = rightTop;
+                requestAnimationFrame(() => {
+                    inputArea.scrollTop = leftTop;
+                    previewContainer.scrollTop = rightTop;
+                });
+            }
+
+            function scrollTextareaToCharOffset(charOffset) {
+                if (charOffset === undefined || charOffset === null) return;
+                const textBefore = inputArea.value.substring(0, charOffset);
+                const lineIndex = textBefore.split('\n').length - 1;
+                const totalLines = Math.max(1, inputArea.value.split('\n').length);
+                const targetScroll = Math.max(
+                    0,
+                    (lineIndex / totalLines) * inputArea.scrollHeight - inputArea.clientHeight * 0.22
+                );
+                inputArea.scrollTo({ top: targetScroll, behavior: 'smooth' });
+            }
+
+            function setActiveCardVisual(cardIdx, shouldScrollLeft = false) {
+                const savedRightScroll = previewContainer.scrollTop;
+                activeCardIndex = cardIdx;
+
+                document.querySelectorAll('.cue-card').forEach((card) => {
+                    card.classList.toggle('active-card', parseInt(card.dataset.cardIndex, 10) === cardIdx);
+                });
+
+                document.querySelectorAll('.unit-pill').forEach((pill) => {
+                    pill.classList.toggle('active', parseInt(pill.dataset.cardIndex, 10) === cardIdx);
+                });
+
+                if (activeCardStatus) {
+                    const safeActive = Math.min(activeCardIndex, Math.max(1, totalCardsCount));
+                    activeCardStatus.textContent = `Card ${safeActive}`;
+                }
+
+                if (shouldScrollLeft && cardStartOffsets[cardIdx] !== undefined) {
+                    scrollTextareaToCharOffset(cardStartOffsets[cardIdx]);
+                }
+                previewContainer.scrollTop = savedRightScroll;
+            }
+
+            function renderUnitNavBar(detectedUnits) {
+                unitNavBar.innerHTML = '';
+                if (detectedUnits.length === 0) {
+                    const emptyHint = document.createElement('span');
+                    emptyHint.className = 'text-xs text-slate-400 italic';
+                    emptyHint.textContent = '（輸入 ●、［］ 或 【】 開頭段落，將自動產生快速跳轉按鈕）';
+                    unitNavBar.appendChild(emptyHint);
+                    return;
+                }
+
+                detectedUnits.forEach((unit) => {
+                    const pill = document.createElement('button');
+                    pill.type = 'button';
+                    pill.className = `unit-pill ${unit.cardIndex === activeCardIndex ? 'active' : ''}`;
+                    pill.dataset.cardIndex = unit.cardIndex;
+
+                    const shortTitle = unit.title.length > 14 ? unit.title.slice(0, 14) + '…' : unit.title;
+                    pill.innerHTML = `<span class="opacity-80 font-mono text-[11px]">Card ${unit.cardIndex}</span><span>${escapeHTML(shortTitle)}</span>`;
+
+                    pill.addEventListener('click', () => {
+                        setActiveCardVisual(unit.cardIndex, true);
+                        const targetCard = document.querySelector(`.cue-card[data-card-index="${unit.cardIndex}"]`);
+                        if (targetCard) {
+                            targetCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        }
+                    });
+
+                    unitNavBar.appendChild(pill);
+                });
+            }
+
+            // ==== 7. 核心排版渲染引擎 ====
+            function renderCards(options = {}) {
+                const { cursorCardIdx = null, cursorOffsetInCard = null, preserveScroll = true } = options;
+
+                const savedLeftScrollTop = inputArea.scrollTop;
+                const savedRightScrollTop = previewContainer.scrollTop;
+
+                // 暫時鎖定預覽區最小高度，避免清空 DOM 瞬間高度塌陷導致捲動條跳動
+                const prevScrollHeight = previewContainer.scrollHeight;
+                if (preserveScroll && prevScrollHeight > 0) {
+                    previewContainer.style.minHeight = `${prevScrollHeight}px`;
+                }
+
+                const rawText = inputArea.value;
+                const lines = rawText.split('\n');
+
+                const cardsData = [];
+                const detectedUnits = [];
+                cardStartOffsets = {};
+
+                let currentCardText = '';
+                let currentCardStartOffset = 0;
+                let currentJoinerBefore = '';
+                let pendingJoiner = '';
+                let runningOffset = 0;
+
+                const pushCurrentCard = (nextJoiner = '\n') => {
+                    if (currentCardText.trim().length > 0) {
+                        const newIdx = cardsData.length + 1;
+                        cardsData.push({
+                            cardIndex: newIdx,
+                            text: currentCardText,
+                            startOffset: currentCardStartOffset,
+                            joinerBefore: newIdx === 1 ? '' : currentJoinerBefore
+                        });
+                        cardStartOffsets[newIdx] = currentCardStartOffset;
+
+                        const firstLine = currentCardText.split('\n')[0].trim();
+                        if (isUnitTitleLine(firstLine)) {
+                            detectedUnits.push({
+                                title: firstLine,
+                                cardIndex: newIdx,
+                                charOffset: currentCardStartOffset
+                            });
+                        }
+                        currentJoinerBefore = nextJoiner;
+                    } else if (nextJoiner === '\n\n') {
+                        currentJoinerBefore = '\n\n';
+                    }
+                    currentCardText = '';
+                };
+
+                for (let i = 0; i < lines.length; i++) {
+                    const line = lines[i];
+                    const lineStartOffset = runningOffset;
+                    runningOffset += line.length + 1;
+
+                    // 規則 1：空行 (雙 Enter) 強制換卡
+                    if (line.trim() === '') {
+                        if (currentCardText.trim().length > 0) {
+                            pushCurrentCard('\n\n');
+                        } else {
+                            currentJoinerBefore = '\n\n';
+                        }
+                        currentCardStartOffset = runningOffset;
+                        continue;
+                    }
+
+                    // 規則 2：行首為 ●、［、[、【 強制換一張新手卡
+                    if (isUnitTitleLine(line) && currentCardText.trim().length > 0) {
+                        pushCurrentCard('\n');
+                        currentCardStartOffset = lineStartOffset;
+                    }
+
+                    if (currentCardText === '') {
+                        currentCardStartOffset = lineStartOffset;
+                    }
+
+                    // 規則 3：字元級二元搜尋滿版推延
+                    let remainingLine = line;
+                    let consumedInLine = 0;
+
+                    while (remainingLine.length > 0) {
+                        const upcomingCardIdx = cardsData.length + 1;
+                        const cardFontSize = customFontSizes[upcomingCardIdx] !== undefined
+                            ? customFontSizes[upcomingCardIdx]
+                            : baseFontSize;
+
+                        const fitCount = findMaxFittingChars(
+                            currentCardText,
+                            remainingLine,
+                            cardFontSize,
+                            upcomingCardIdx
+                        );
+
+                        if (fitCount === 0) {
+                            pushCurrentCard('\n');
+                            currentCardStartOffset = lineStartOffset + consumedInLine;
+                        } else if (fitCount < remainingLine.length) {
+                            const fittingPart = remainingLine.slice(0, fitCount);
+                            currentCardText = currentCardText
+                                ? currentCardText + '\n' + fittingPart
+                                : fittingPart;
+                            pushCurrentCard('');
+
+                            consumedInLine += fitCount;
+                            remainingLine = remainingLine.slice(fitCount);
+                            currentCardStartOffset = lineStartOffset + consumedInLine;
+                        } else {
+                            currentCardText = currentCardText
+                                ? currentCardText + '\n' + remainingLine
+                                : remainingLine;
+                            remainingLine = '';
+                        }
+                    }
+                }
+
+                if (currentCardText.trim().length > 0) {
+                    pushCurrentCard('');
+                }
+
+                if (cardsData.length === 0) {
+                    cardsData.push({ cardIndex: 1, text: '', startOffset: 0, joinerBefore: '' });
+                    cardStartOffsets[1] = 0;
+                }
+
+                const cardsPerPage = getCardsPerPage();
+                totalCardsCount = cardsData.length;
+                totalPagesCount = Math.ceil(totalCardsCount / cardsPerPage);
+                if (activeCardIndex > totalCardsCount) {
+                    activeCardIndex = totalCardsCount;
+                }
+
+                cardCountBadge.textContent = `共 ${totalCardsCount} 張 (${totalPagesCount} 頁)`;
+                if (activeCardStatus) {
+                    activeCardStatus.textContent = `Card ${Math.min(activeCardIndex, totalCardsCount)}`;
+                }
+                renderUnitNavBar(detectedUnits);
+
+                // 渲染 A4 頁面與 2×4 或 2×5 網格
+                previewContainer.innerHTML = '';
+                const layoutClass = rowsPerPage === 5 ? 'layout-2x5' : 'layout-2x4';
+
+                for (let p = 0; p < totalPagesCount; p++) {
+                    const a4Page = document.createElement('div');
+                    a4Page.className = `a4-page ${layoutClass}`;
+
+                    for (let slot = 0; slot < cardsPerPage; slot++) {
+                        const dataIdx = p * cardsPerPage + slot;
+                        const cardItem = cardsData[dataIdx];
+
+                        if (!cardItem) {
+                            const emptyCard = document.createElement('div');
+                            emptyCard.className = 'cue-card empty-slot';
+                            a4Page.appendChild(emptyCard);
+                            continue;
+                        }
+
+                        const thisCardIdx = cardItem.cardIndex;
+                        const cardFontSize = customFontSizes[thisCardIdx] !== undefined
+                            ? customFontSizes[thisCardIdx]
+                            : baseFontSize;
+                        const styleState = getCardTitleStyle(thisCardIdx);
+
+                        const cardEl = document.createElement('div');
+                        cardEl.className = `cue-card ${thisCardIdx === activeCardIndex ? 'active-card' : ''}`;
+                        cardEl.dataset.cardIndex = thisCardIdx;
+
+                        // 右上角懸停微調工具列 (列印隱藏)
+                        const toolbar = document.createElement('div');
+                        toolbar.className = 'card-floating-toolbar no-print';
+                        toolbar.innerHTML = `
+                            <button type="button" class="mini-btn ${styleState.bold ? 'active-style' : ''}" data-action="bold" title="切換此卡標題加粗">B</button>
+                            <button type="button" class="mini-btn ${styleState.highlight ? 'active-style' : ''}" data-action="highlight" title="切換此卡標題螢光筆">🖍️</button>
+                            <span class="text-[10px] text-slate-300 mx-0.5">|</span>
+                            <button type="button" class="mini-btn" data-action="font-dec" title="縮小此卡字體 (-0.1px)">A-</button>
+                            <span class="text-[10px] font-mono font-bold text-slate-600 px-0.5">${formatFontSize(cardFontSize)}</span>
+                            <button type="button" class="mini-btn" data-action="font-inc" title="放大此卡字體 (+0.1px)">A+</button>
+                        `;
+
+                        toolbar.addEventListener('mousedown', (e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            const btn = e.target.closest('button[data-action]');
+                            if (!btn) return;
+                            handleCardToolbarAction(thisCardIdx, btn.dataset.action);
+                        });
+
+                        // 可直接雙向編輯的文字區
+                        const contentEl = document.createElement('div');
+                        contentEl.className = 'card-content';
+                        contentEl.contentEditable = 'true';
+                        contentEl.spellcheck = false;
+                        contentEl.dataset.cardIndex = thisCardIdx;
+                        contentEl.dataset.joinerBefore = cardItem.joinerBefore;
+                        contentEl.style.fontSize = `${cardFontSize}px`;
+                        contentEl.innerHTML = buildCardInnerHTML(cardItem.text, thisCardIdx);
+
+                        contentEl.addEventListener('mousedown', () => {
+                            if (activeCardIndex !== thisCardIdx) {
+                                setActiveCardVisual(thisCardIdx, false);
+                            }
+                        });
+
+                        contentEl.addEventListener('blur', () => {
+                            if (rightCardDirty && !isComposingIME) {
+                                rightCardDirty = false;
+                                renderCards({ preserveScroll: true });
+                            }
+                        });
+
+                        // 右下角 Card N 頁碼
+                        const pageNumEl = document.createElement('div');
+                        pageNumEl.className = 'card-page-num';
+                        pageNumEl.textContent = `Card ${thisCardIdx}`;
+
+                        cardEl.appendChild(toolbar);
+                        cardEl.appendChild(contentEl);
+                        cardEl.appendChild(pageNumEl);
+                        a4Page.appendChild(cardEl);
+                    }
+
+                    previewContainer.appendChild(a4Page);
+                }
+
+                previewContainer.style.minHeight = '';
+
+                if (cursorCardIdx !== null && cursorOffsetInCard !== null) {
+                    const targetContent = document.querySelector(`.card-content[data-card-index="${cursorCardIdx}"]`);
+                    if (targetContent) {
+                        targetContent.focus({ preventScroll: true });
+                        setCursorInCard(targetContent, cursorOffsetInCard);
+                        setActiveCardVisual(cursorCardIdx, false);
+                    }
+                }
+
+                if (preserveScroll) {
+                    lockScrollPositions(savedLeftScrollTop, savedRightScrollTop);
+                }
+            }
+
+            // ==== 8. 右側雙向編輯同步、IME 輸入法保護與 Backspace 無縫銜接 ====
+            function syncRightToLeftAndRender(forceReRender = false) {
+                const savedLeftScrollTop = inputArea.scrollTop;
+                const savedRightScrollTop = previewContainer.scrollTop;
+
+                const cardContents = Array.from(document.querySelectorAll('.card-content'));
+                let fullText = '';
+
+                cardContents.forEach((el, idx) => {
+                    const cardText = extractTextFromCard(el);
+                    if (idx === 0) {
+                        fullText = cardText;
+                    } else {
+                        const joiner = el.dataset.joinerBefore !== undefined ? el.dataset.joinerBefore : '\n\n';
+                        if (joiner === '\n\n') {
+                            fullText = fullText.replace(/\n+$/, '') + '\n\n' + cardText.replace(/^\n+/, '');
+                        } else if (joiner === '\n') {
+                            fullText = fullText.replace(/\n+$/, '') + '\n' + cardText.replace(/^\n+/, '');
+                        } else {
+                            fullText = fullText + cardText;
+                        }
+                    }
+                });
+
+                inputArea.value = fullText;
+                scheduleAutoSave();
+
+                if (forceReRender && !isComposingIME) {
+                    rightCardDirty = false;
+                    renderCards({ preserveScroll: true });
+                }
+
+                lockScrollPositions(savedLeftScrollTop, savedRightScrollTop);
+            }
+
+            function hasInternalForceSplit(cardEl) {
+                const text = extractTextFromCard(cardEl);
+                if (text.includes('\n\n')) return true;
+                const lines = text.split('\n');
+                for (let i = 1; i < lines.length; i++) {
+                    if (isUnitTitleLine(lines[i])) return true;
+                }
+                return false;
+            }
+
+            function refreshFirstLineTitleStyleInPlace(cardEl) {
+                const cardIdx = parseInt(cardEl.dataset.cardIndex, 10);
+                const text = extractTextFromCard(cardEl);
+                const firstLine = text.split('\n')[0] || '';
+                const existingSpan = cardEl.querySelector('span[data-unit-title="true"]');
+
+                if (isUnitTitleLine(firstLine) && !existingSpan) {
+                    const offset = getCursorOffsetInCard(cardEl);
+                    cardEl.innerHTML = buildCardInnerHTML(text, cardIdx);
+                    setCursorInCard(cardEl, offset);
+                }
+            }
+
+            previewContainer.addEventListener('compositionstart', () => {
+                isComposingIME = true;
+            });
+
+            previewContainer.addEventListener('compositionend', (e) => {
+                isComposingIME = false;
+                const cardEl = e.target.closest('.card-content');
+                if (!cardEl) return;
+                handleRightCardInput(cardEl);
+            });
+
+            previewContainer.addEventListener('input', (e) => {
+                const cardEl = e.target.closest('.card-content');
+                if (!cardEl) return;
+                if (isComposingIME) {
+                    syncRightToLeftAndRender(false);
+                    return;
+                }
+                handleRightCardInput(cardEl);
+            });
+
+            function handleRightCardInput(cardEl) {
+                const savedLeftScrollTop = inputArea.scrollTop;
+                const savedRightScrollTop = previewContainer.scrollTop;
+
+                const cardIdx = parseInt(cardEl.dataset.cardIndex, 10);
+                const currentOffset = getCursorOffsetInCard(cardEl);
+
+                const overflowed = isElementOverflowing(cardEl);
+                const forceSplit = hasInternalForceSplit(cardEl);
+
+                syncRightToLeftAndRender(false);
+
+                if (overflowed || forceSplit) {
+                    rightCardDirty = false;
+                    renderCards({
+                        cursorCardIdx: forceSplit ? cardIdx + 1 : cardIdx,
+                        cursorOffsetInCard: forceSplit ? 0 : currentOffset,
+                        preserveScroll: true
+                    });
+                    lockScrollPositions(savedLeftScrollTop, savedRightScrollTop);
+                } else {
+                    rightCardDirty = true;
+                    refreshFirstLineTitleStyleInPlace(cardEl);
+                    lockScrollPositions(savedLeftScrollTop, savedRightScrollTop);
+                }
+            }
+
+            // 游標位於卡片開頭按 Backspace：無縫合併或跳回前一張卡片結尾
+            previewContainer.addEventListener('keydown', (e) => {
+                if (isComposingIME || e.key !== 'Backspace') return;
+
+                const sel = window.getSelection();
+                if (!sel || !sel.isCollapsed) return;
+
+                const activeCard = e.target.closest('.card-content');
+                if (!activeCard) return;
+
+                const offset = getCursorOffsetInCard(activeCard);
+                if (offset !== 0) return;
+
+                const allCards = Array.from(document.querySelectorAll('.card-content'));
+                const idx = allCards.indexOf(activeCard);
+                if (idx <= 0) return;
+
+                e.preventDefault();
+                const savedLeftScrollTop = inputArea.scrollTop;
+                const savedRightScrollTop = previewContainer.scrollTop;
+
+                const prevCard = allCards[idx - 1];
+                const prevCardIdx = parseInt(prevCard.dataset.cardIndex, 10);
+                const prevText = extractTextFromCard(prevCard).replace(/\n+$/, '');
+                const currText = extractTextFromCard(activeCard).replace(/\n+$/, '');
+
+                if (!isUnitTitleLine(currText.split('\n')[0])) {
+                    activeCard.dataset.joinerBefore = '';
+                    syncRightToLeftAndRender(false);
+                    rightCardDirty = false;
+                    renderCards({
+                        cursorCardIdx: prevCardIdx,
+                        cursorOffsetInCard: prevText.length,
+                        preserveScroll: true
+                    });
+                } else {
+                    prevCard.focus({ preventScroll: true });
+                    setCursorInCard(prevCard, prevText.length);
+                    setActiveCardVisual(prevCardIdx, false);
+                }
+
+                lockScrollPositions(savedLeftScrollTop, savedRightScrollTop);
+            });
+
+            // ==== 9. 單卡字級獨立微調 (0.1px) 與標題樣式控制 ====
+            function handleCardToolbarAction(cardIdx, action) {
+                const savedLeftScrollTop = inputArea.scrollTop;
+                const savedRightScrollTop = previewContainer.scrollTop;
+                activeCardIndex = cardIdx;
+
+                if (action === 'font-inc' || action === 'font-dec') {
+                    const currentSize = customFontSizes[cardIdx] !== undefined ? customFontSizes[cardIdx] : baseFontSize;
+                    const delta = action === 'font-inc' ? 0.1 : -0.1;
+                    const nextSize = Math.round((currentSize + delta) * 10) / 10;
+                    customFontSizes[cardIdx] = Math.max(10.0, Math.min(26.0, nextSize));
+                    rightCardDirty = false;
+                    renderCards({ preserveScroll: true });
+                    lockScrollPositions(savedLeftScrollTop, savedRightScrollTop);
+                    scheduleAutoSave();
+                    return;
+                }
+
+                const currentStyle = { ...getCardTitleStyle(cardIdx) };
+                if (action === 'bold') {
+                    currentStyle.bold = !currentStyle.bold;
+                } else if (action === 'highlight') {
+                    currentStyle.highlight = !currentStyle.highlight;
+                }
+
+                cardTitleStyleMap[cardIdx] = currentStyle;
+                renderCards({ preserveScroll: true });
+                lockScrollPositions(savedLeftScrollTop, savedRightScrollTop);
+                scheduleAutoSave();
+            }
+
+            btnToggleAutoBold.addEventListener('click', () => {
+                autoTitleBold = !autoTitleBold;
+                Object.keys(cardTitleStyleMap).forEach((k) => {
+                    cardTitleStyleMap[k].bold = autoTitleBold;
+                });
+                syncUIControlsFromState();
+                renderCards({ preserveScroll: true });
+                scheduleAutoSave();
+            });
+
+            btnToggleAutoHighlight.addEventListener('click', () => {
+                autoTitleHighlight = !autoTitleHighlight;
+                Object.keys(cardTitleStyleMap).forEach((k) => {
+                    cardTitleStyleMap[k].highlight = autoTitleHighlight;
+                });
+                syncUIControlsFromState();
+                renderCards({ preserveScroll: true });
+                scheduleAutoSave();
+            });
+
+            btnClearTitleStyles.addEventListener('click', () => {
+                autoTitleBold = false;
+                autoTitleHighlight = false;
+                cardTitleStyleMap = {};
+                syncUIControlsFromState();
+                renderCards({ preserveScroll: true });
+                scheduleAutoSave();
+                showToast('已清除所有單元標題的加粗與螢光筆樣式', 'info');
+            });
+
+            // 左側輸入框即時同步
+            inputArea.addEventListener('input', () => {
+                rightCardDirty = false;
+                renderCards({ preserveScroll: true });
+                scheduleAutoSave();
+            });
+
+            // 預設字體三向同步控制 (拉霸、數字輸入框、- / + 按鈕，0.1px 精度)
+            function updateBaseFontSize(rawValue, syncNumberInput = true) {
+                if (Number.isNaN(rawValue)) return;
+                const clamped = Math.max(10.0, Math.min(26.0, rawValue));
+                baseFontSize = Math.round(clamped * 10) / 10;
+                const formatted = formatFontSize(baseFontSize);
+
+                globalFontSizeInput.value = formatted;
+                if (syncNumberInput) {
+                    globalFontSizeNum.value = formatted;
+                }
+                renderCards({ preserveScroll: true });
+                scheduleAutoSave();
+            }
+
+            globalFontSizeInput.addEventListener('input', (e) => {
+                updateBaseFontSize(parseFloat(e.target.value), true);
+            });
+
+            globalFontSizeNum.addEventListener('input', (e) => {
+                const parsed = parseFloat(e.target.value);
+                if (!Number.isNaN(parsed) && parsed >= 10.0 && parsed <= 26.0) {
+                    updateBaseFontSize(parsed, false);
+                }
+            });
+
+            globalFontSizeNum.addEventListener('change', (e) => {
+                const parsed = parseFloat(e.target.value);
+                if (Number.isNaN(parsed)) {
+                    globalFontSizeNum.value = formatFontSize(baseFontSize);
+                } else {
+                    updateBaseFontSize(parsed, true);
+                }
+            });
+
+            globalFontDecBtn.addEventListener('click', () => {
+                updateBaseFontSize(baseFontSize - 0.1, true);
+            });
+
+            globalFontIncBtn.addEventListener('click', () => {
+                updateBaseFontSize(baseFontSize + 0.1, true);
+            });
+
+            resetCardFontsBtn.addEventListener('click', () => {
+                customFontSizes = {};
+                renderCards({ preserveScroll: true });
+                scheduleAutoSave();
+                showToast('已將所有手卡字級重設為預設大小', 'info');
+            });
+
+            // 列印 / 匯出 PDF
+            printBtn.addEventListener('click', () => {
+                window.print();
+            });
+
+            // ==== 10. 手動立即儲存與兩段式安全還原預設範本 ====
+            saveSessionBtn.addEventListener('click', () => {
+                saveSessionToStorage(true);
+            });
+
+            resetDefaultBtn.addEventListener('click', () => {
+                if (!isResetConfirmPending) {
+                    isResetConfirmPending = true;
+                    resetDefaultIcon.textContent = '⚠️';
+                    resetDefaultText.textContent = '確定還原？再點一次';
+                    resetDefaultBtn.className = 'px-2.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs flex items-center justify-center gap-1 shadow-sm transition cursor-pointer whitespace-nowrap';
+
+                    if (resetConfirmTimer) clearTimeout(resetConfirmTimer);
+                    resetConfirmTimer = setTimeout(() => {
+                        isResetConfirmPending = false;
+                        resetDefaultIcon.textContent = '🔄';
+                        resetDefaultText.textContent = '恢復預設範本';
+                        resetDefaultBtn.className = 'px-2.5 py-2 rounded-xl bg-slate-200 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-300 border border-transparent text-slate-700 font-bold text-xs flex items-center justify-center gap-1 transition cursor-pointer whitespace-nowrap';
+                    }, 3500);
+                    return;
+                }
+
+                // 第二次點擊確認：清除 localStorage 並恢復初始範本與設定
+                if (resetConfirmTimer) clearTimeout(resetConfirmTimer);
+                isResetConfirmPending = false;
+                resetDefaultIcon.textContent = '🔄';
+                resetDefaultText.textContent = '恢復預設範本';
+                resetDefaultBtn.className = 'px-2.5 py-2 rounded-xl bg-slate-200 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-300 border border-transparent text-slate-700 font-bold text-xs flex items-center justify-center gap-1 transition cursor-pointer whitespace-nowrap';
+
+                try {
+                    localStorage.removeItem(STORAGE_KEY);
+                } catch (err) {
+                    console.warn('清除 localStorage 失敗:', err);
+                }
+
+                inputArea.value = DEFAULT_SCRIPT;
+                rowsPerPage = 4;
+                baseFontSize = 15.0;
+                customFontSizes = {};
+                cardTitleStyleMap = {};
+                autoTitleBold = true;
+                autoTitleHighlight = true;
+                activeCardIndex = 1;
+                rightCardDirty = false;
+
+                syncUIControlsFromState();
+                renderCards({ preserveScroll: false });
+                updateSaveStatusBadge('☁️ 已恢復預設範本', false);
+                showToast('已清空本機工作階段並恢復為預設範本', 'info');
+            });
+
+            window.addEventListener('beforeunload', () => {
+                if (autoSaveTimer) {
+                    clearTimeout(autoSaveTimer);
+                    saveSessionToStorage(false);
+                }
+            });
+
+            // ==== 11. 初始化 ====
+            const restored = loadSessionFromStorage();
+            renderCards({ preserveScroll: false });
+            if (restored) {
+                showToast('已自動還原上次編輯的工作階段', 'info');
+            }
+        })();
+    </script>
+</body>
+</html>
