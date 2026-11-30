@@ -1,26 +1,28 @@
 <!DOCTYPE html>
-<html lang="zh-TW"><head>
+<html lang="zh-TW">
+<head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>手卡排版器 - 專業司儀 A7 八宮格排版工具</title>
+    <title>手卡小工具</title>
+    <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap');
 
         * {
             box-sizing: border-box;
         }
 
         body {
-            font-family: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            font-family: 'Inter', 'Noto Sans TC', "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, sans-serif;
             margin: 0;
             padding: 0;
             overflow: hidden;
             background-color: #f1f5f9;
-            color: #1e293b;
+            color: #0f172a;
         }
 
-        /* 主容器：左右分欄可拖曳 */
+        /* 主容器：左右雙欄可自由拖曳調整寬度 */
         .app-container {
             display: flex;
             width: 100vw;
@@ -29,9 +31,9 @@
         }
 
         .left-panel {
-            width: 42%;
-            min-width: 300px;
-            max-width: 75%;
+            width: 41%;
+            min-width: 330px;
+            max-width: 72%;
             height: 100%;
             display: flex;
             flex-direction: column;
@@ -40,6 +42,7 @@
             z-index: 10;
         }
 
+        /* 中間垂直拖曳分隔條 */
         .resizer {
             width: 8px;
             cursor: col-resize;
@@ -47,12 +50,14 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            transition: background-color 0.2s;
+            transition: background-color 0.18s ease;
             z-index: 20;
             user-select: none;
+            flex-shrink: 0;
         }
 
-        .resizer:hover, .resizer.dragging {
+        .resizer:hover,
+        .resizer.dragging {
             background-color: #3b82f6;
         }
 
@@ -60,15 +65,17 @@
             content: "⋮";
             color: #64748b;
             font-size: 14px;
-            font-weight: bold;
+            font-weight: 700;
         }
 
-        .resizer:hover::after, .resizer.dragging::after {
+        .resizer:hover::after,
+        .resizer.dragging::after {
             color: #ffffff;
         }
 
         .right-panel {
             flex: 1;
+            min-width: 320px;
             height: 100%;
             display: flex;
             flex-direction: column;
@@ -76,44 +83,52 @@
             overflow: hidden;
         }
 
-        /* 預覽捲動區 */
+        /* 右側 A4 畫布捲動容器 */
         #previewContainer {
             flex: 1;
             overflow-y: auto;
             overflow-x: auto;
-            padding: 24px 16px 60px 16px;
+            padding: 22px 20px 64px 20px;
             display: flex;
             flex-direction: column;
             align-items: center;
-            gap: 28px;
+            gap: 26px;
         }
 
-        /* A4 標準尺寸畫布 (210mm x 297mm) - 極大化可列印區域 */
+        /* A4 標準實體尺寸畫布 (210mm × 297mm) */
         .a4-page {
             width: 210mm;
             height: 297mm;
             min-height: 297mm;
             background: #ffffff;
-            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.15), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
-            padding: 4mm; /* 最小安全印表機邊距 */
+            box-shadow: 0 12px 28px -6px rgba(15, 23, 42, 0.16), 0 4px 10px -4px rgba(15, 23, 42, 0.08);
+            padding: 6mm;
             display: grid;
             grid-template-columns: repeat(2, 1fr);
-            grid-template-rows: repeat(4, 1fr);
-            border-radius: 2px;
+            border-radius: 4px;
             position: relative;
             flex-shrink: 0;
         }
 
-        /* 單張 A7 手卡 */
+        /* 2×4 (8張/頁) 與 2×5 (10張/頁) 網格切換 */
+        .a4-page.layout-2x4 {
+            grid-template-rows: repeat(4, 1fr);
+        }
+
+        .a4-page.layout-2x5 {
+            grid-template-rows: repeat(5, 1fr);
+        }
+
+        /* 單張手卡格：虛線裁切邊框 + 預留底部空間給 Card N 頁碼 */
         .cue-card {
-            border: 0.5pt dashed #94a3b8;
-            padding: 4.5mm 5mm 5.5mm 5mm;
+            border: 1px dashed #cbd5e1;
+            padding: 12px 14px 24px 14px;
             position: relative;
             display: flex;
             flex-direction: column;
             overflow: hidden;
             background-color: #ffffff;
-            transition: box-shadow 0.15s, background-color 0.15s;
+            transition: box-shadow 0.15s ease, background-color 0.15s ease;
         }
 
         .cue-card:hover {
@@ -125,12 +140,18 @@
             background-color: #f8fafc;
         }
 
-        /* 手卡內容編輯區 */
+        .cue-card.empty-slot {
+            background-color: #ffffff;
+            pointer-events: none;
+        }
+
+        /* 可直接雙向編輯的手卡文字區塊 */
         .card-content {
             width: 100%;
             height: 100%;
             outline: none;
-            line-height: 1.42;
+            font-family: "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+            line-height: 1.45;
             letter-spacing: 0.02em;
             color: #0f172a;
             word-break: break-word;
@@ -140,37 +161,38 @@
             cursor: text;
         }
 
-        /* 單元標題樣式（自動加粗與螢光筆） */
+        /* 單元標題樣式 */
         .unit-title-span {
             display: inline;
             border-radius: 3px;
             padding: 0 2px;
         }
 
-        .title-bold, .inline-bold {
+        .title-bold {
             font-weight: 700;
         }
 
-        .title-highlight, .inline-highlight {
+        .title-highlight {
             background-color: #fef08a;
+            border-radius: 2px;
             -webkit-print-color-adjust: exact;
             print-color-adjust: exact;
         }
 
-        /* 右下角頁碼 (Card 1, Card 2...) */
+        /* 右下角固定頁碼：Card 1, Card 2... */
         .card-page-num {
             position: absolute;
-            bottom: 1.5mm;
-            right: 3mm;
+            bottom: 6px;
+            right: 10px;
             font-size: 11px;
             font-weight: 700;
-            color: #475569;
+            color: #334155;
             pointer-events: none;
             user-select: none;
             font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-            background-color: rgba(255, 255, 255, 0.85);
+            background-color: rgba(255, 255, 255, 0.92);
             padding: 0 3px;
-            border-radius: 2px;
+            border-radius: 3px;
             -webkit-print-color-adjust: exact;
             print-color-adjust: exact;
         }
@@ -178,16 +200,16 @@
         /* 每張手卡右上角懸停微調工具列 */
         .card-floating-toolbar {
             position: absolute;
-            top: 3px;
-            right: 4px;
+            top: 4px;
+            right: 6px;
             display: flex;
             align-items: center;
             gap: 2px;
             background: rgba(255, 255, 255, 0.96);
             border: 1px solid #cbd5e1;
-            border-radius: 6px;
-            padding: 2px 4px;
-            box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+            border-radius: 8px;
+            padding: 2px 5px;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
             opacity: 0;
             pointer-events: none;
             transition: opacity 0.15s ease;
@@ -195,7 +217,8 @@
         }
 
         .cue-card:hover .card-floating-toolbar,
-        .cue-card.active-card .card-floating-toolbar {
+        .cue-card.active-card .card-floating-toolbar,
+        .cue-card:focus-within .card-floating-toolbar {
             opacity: 1;
             pointer-events: auto;
         }
@@ -204,13 +227,13 @@
             font-size: 11px;
             font-weight: 700;
             padding: 1px 5px;
-            border-radius: 4px;
+            border-radius: 5px;
             color: #334155;
             background: #f8fafc;
             border: 1px solid #e2e8f0;
             cursor: pointer;
-            line-height: 1.3;
-            transition: all 0.12s;
+            line-height: 1.35;
+            transition: all 0.12s ease;
         }
 
         .mini-btn:hover {
@@ -224,12 +247,12 @@
             color: #1d4ed8;
         }
 
-        /* 程序快速跳轉膠囊 */
+        /* 程序快速跳轉膠囊按鈕 */
         .unit-pill {
             display: inline-flex;
             align-items: center;
-            gap: 4px;
-            padding: 3px 9px;
+            gap: 5px;
+            padding: 3px 10px;
             font-size: 12px;
             font-weight: 600;
             border-radius: 9999px;
@@ -238,7 +261,7 @@
             border: 1px solid #cbd5e1;
             cursor: pointer;
             white-space: nowrap;
-            transition: all 0.15s;
+            transition: all 0.15s ease;
         }
 
         .unit-pill:hover {
@@ -253,14 +276,15 @@
             color: #ffffff;
         }
 
-        /* 隱藏的字元測量沙盒（與 .card-content 尺寸完全一致） */
+        /* 隱藏字元測量沙盒：與實際卡片像素寬高、內距、字型 100% 同步 */
         #measureSandbox {
             position: fixed;
             top: -9999px;
             left: -9999px;
-            width: calc((210mm - 8mm) / 2);
-            height: calc((297mm - 8mm) / 4);
-            padding: 4.5mm 5mm 5.5mm 5mm;
+            width: calc((210mm - 12mm) / 2);
+            height: calc((297mm - 12mm) / 4);
+            padding: 12px 14px 24px 14px;
+            border: 1px dashed transparent;
             visibility: hidden;
             pointer-events: none;
             z-index: -1;
@@ -272,12 +296,73 @@
         #measureContent {
             width: 100%;
             height: 100%;
-            line-height: 1.42;
+            font-family: "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+            line-height: 1.45;
             letter-spacing: 0.02em;
             word-break: break-word;
             overflow-wrap: break-word;
             white-space: pre-wrap;
             overflow: hidden;
+        }
+
+        /* 細緻捲軸樣式 */
+        .custom-scroll::-webkit-scrollbar {
+            height: 6px;
+            width: 6px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background-color: #cbd5e1;
+            border-radius: 9999px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb:hover {
+            background-color: #94a3b8;
+        }
+
+        /* 輕量通知訊息框 (取代 alert) */
+        #toastBox {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            z-index: 9999;
+            pointer-events: none;
+            transition: opacity 0.25s ease, transform 0.25s ease;
+            opacity: 0;
+            transform: translateY(12px);
+        }
+
+        #toastBox.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* 行動裝置自適應堆疊 */
+        @media (max-width: 768px) {
+            body {
+                overflow: auto;
+            }
+            .app-container {
+                flex-direction: column;
+                height: auto;
+                min-height: 100vh;
+            }
+            .left-panel {
+                width: 100% !important;
+                max-width: 100%;
+                height: auto;
+                min-height: 62vh;
+                border-right: none;
+                border-bottom: 1px solid #cbd5e1;
+            }
+            .resizer {
+                display: none;
+            }
+            .right-panel {
+                width: 100%;
+                min-height: 68vh;
+            }
         }
 
         /* 專屬列印樣式 (@media print) */
@@ -292,13 +377,16 @@
                 height: auto;
                 overflow: visible !important;
                 background: #ffffff !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
             }
 
             .no-print,
             .left-panel,
             .resizer,
             .right-toolbar,
-            .card-floating-toolbar {
+            .card-floating-toolbar,
+            #toastBox {
                 display: none !important;
             }
 
@@ -312,14 +400,16 @@
                 margin: 0 !important;
                 overflow: visible !important;
                 background: transparent !important;
+                min-height: 0 !important;
             }
 
             .a4-page {
                 width: 210mm !important;
                 height: 297mm !important;
                 margin: 0 !important;
-                padding: 4mm !important;
+                padding: 6mm !important;
                 box-shadow: none !important;
+                border-radius: 0 !important;
                 page-break-after: always;
                 break-after: page;
             }
@@ -330,7 +420,7 @@
             }
 
             .cue-card {
-                border: 0.5pt dashed #94a3b8 !important;
+                border: 1px dashed #cbd5e1 !important;
                 background-color: transparent !important;
                 box-shadow: none !important;
             }
@@ -341,7 +431,7 @@
             }
 
             .card-page-num {
-                color: #1e293b !important;
+                color: #334155 !important;
                 font-size: 11px !important;
                 font-weight: 700 !important;
                 background-color: transparent !important;
@@ -349,1006 +439,996 @@
                 print-color-adjust: exact !important;
             }
 
-            .title-highlight, .inline-highlight {
+            .title-highlight {
                 background-color: #fef08a !important;
                 -webkit-print-color-adjust: exact !important;
                 print-color-adjust: exact !important;
             }
         }
     </style>
-<style>*, ::before, ::after{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }/* ! tailwindcss v3.4.17 | MIT License | https://tailwindcss.com */*,::after,::before{box-sizing:border-box;border-width:0;border-style:solid;border-color:#e5e7eb}::after,::before{--tw-content:''}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;tab-size:4;font-family:ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0;padding:0}legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,img,object,svg,video{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}.z-10{z-index:10}.mx-1{margin-left:0.25rem;margin-right:0.25rem}.mx-4{margin-left:1rem;margin-right:1rem}.mx-0\.5{margin-left:0.125rem;margin-right:0.125rem}.mb-1{margin-bottom:0.25rem}.mr-1{margin-right:0.25rem}.mt-3{margin-top:0.75rem}.flex{display:flex}.h-4{height:1rem}.min-h-0{min-height:0px}.w-12{width:3rem}.w-24{width:6rem}.w-full{width:100%}.w-px{width:1px}.flex-1{flex:1 1 0%}.cursor-pointer{cursor:pointer}.resize-none{resize:none}.list-inside{list-style-position:inside}.list-disc{list-style-type:disc}.flex-col{flex-direction:column}.flex-wrap{flex-wrap:wrap}.items-center{align-items:center}.justify-between{justify-content:space-between}.gap-1{gap:0.25rem}.gap-1\.5{gap:0.375rem}.gap-2{gap:0.5rem}.space-y-1 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.25rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.25rem * var(--tw-space-y-reverse))}.space-y-1\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.375rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.375rem * var(--tw-space-y-reverse))}.overflow-x-auto{overflow-x:auto}.whitespace-nowrap{white-space:nowrap}.rounded{border-radius:0.25rem}.rounded-full{border-radius:9999px}.rounded-lg{border-radius:0.5rem}.border{border-width:1px}.border-b{border-bottom-width:1px}.border-t{border-top-width:1px}.border-amber-300{--tw-border-opacity:1;border-color:rgb(252 211 77 / var(--tw-border-opacity, 1))}.border-blue-200{--tw-border-opacity:1;border-color:rgb(191 219 254 / var(--tw-border-opacity, 1))}.border-blue-300{--tw-border-opacity:1;border-color:rgb(147 197 253 / var(--tw-border-opacity, 1))}.border-slate-200{--tw-border-opacity:1;border-color:rgb(226 232 240 / var(--tw-border-opacity, 1))}.border-slate-300{--tw-border-opacity:1;border-color:rgb(203 213 225 / var(--tw-border-opacity, 1))}.bg-blue-100{--tw-bg-opacity:1;background-color:rgb(219 234 254 / var(--tw-bg-opacity, 1))}.bg-blue-50{--tw-bg-opacity:1;background-color:rgb(239 246 255 / var(--tw-bg-opacity, 1))}.bg-blue-50\/90{background-color:rgb(239 246 255 / 0.9)}.bg-blue-600{--tw-bg-opacity:1;background-color:rgb(37 99 235 / var(--tw-bg-opacity, 1))}.bg-slate-100{--tw-bg-opacity:1;background-color:rgb(241 245 249 / var(--tw-bg-opacity, 1))}.bg-slate-200{--tw-bg-opacity:1;background-color:rgb(226 232 240 / var(--tw-bg-opacity, 1))}.bg-slate-300{--tw-bg-opacity:1;background-color:rgb(203 213 225 / var(--tw-bg-opacity, 1))}.bg-slate-50{--tw-bg-opacity:1;background-color:rgb(248 250 252 / var(--tw-bg-opacity, 1))}.bg-white{--tw-bg-opacity:1;background-color:rgb(255 255 255 / var(--tw-bg-opacity, 1))}.bg-yellow-100{--tw-bg-opacity:1;background-color:rgb(254 249 195 / var(--tw-bg-opacity, 1))}.p-3{padding:0.75rem}.p-3\.5{padding:0.875rem}.px-1{padding-left:0.25rem;padding-right:0.25rem}.px-2{padding-left:0.5rem;padding-right:0.5rem}.px-2\.5{padding-left:0.625rem;padding-right:0.625rem}.px-4{padding-left:1rem;padding-right:1rem}.px-5{padding-left:1.25rem;padding-right:1.25rem}.py-0\.5{padding-top:0.125rem;padding-bottom:0.125rem}.py-1{padding-top:0.25rem;padding-bottom:0.25rem}.py-2{padding-top:0.5rem;padding-bottom:0.5rem}.py-2\.5{padding-top:0.625rem;padding-bottom:0.625rem}.py-3{padding-top:0.75rem;padding-bottom:0.75rem}.px-0\.5{padding-left:0.125rem;padding-right:0.125rem}.pb-1{padding-bottom:0.25rem}.pb-1\.5{padding-bottom:0.375rem}.pt-2\.5{padding-top:0.625rem}.font-mono{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace}.text-base{font-size:1rem;line-height:1.5rem}.text-sm{font-size:0.875rem;line-height:1.25rem}.text-xl{font-size:1.25rem;line-height:1.75rem}.text-xs{font-size:0.75rem;line-height:1rem}.text-\[10px\]{font-size:10px}.font-black{font-weight:900}.font-bold{font-weight:700}.font-medium{font-weight:500}.font-normal{font-weight:400}.font-semibold{font-weight:600}.italic{font-style:italic}.leading-relaxed{line-height:1.625}.leading-tight{line-height:1.25}.text-blue-700{--tw-text-opacity:1;color:rgb(29 78 216 / var(--tw-text-opacity, 1))}.text-blue-800{--tw-text-opacity:1;color:rgb(30 64 175 / var(--tw-text-opacity, 1))}.text-blue-900{--tw-text-opacity:1;color:rgb(30 58 138 / var(--tw-text-opacity, 1))}.text-blue-900\/90{color:rgb(30 58 138 / 0.9)}.text-blue-950{--tw-text-opacity:1;color:rgb(23 37 84 / var(--tw-text-opacity, 1))}.text-slate-500{--tw-text-opacity:1;color:rgb(100 116 139 / var(--tw-text-opacity, 1))}.text-slate-600{--tw-text-opacity:1;color:rgb(71 85 105 / var(--tw-text-opacity, 1))}.text-slate-700{--tw-text-opacity:1;color:rgb(51 65 85 / var(--tw-text-opacity, 1))}.text-slate-800{--tw-text-opacity:1;color:rgb(30 41 59 / var(--tw-text-opacity, 1))}.text-white{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.text-slate-300{--tw-text-opacity:1;color:rgb(203 213 225 / var(--tw-text-opacity, 1))}.text-slate-400{--tw-text-opacity:1;color:rgb(148 163 184 / var(--tw-text-opacity, 1))}.accent-blue-600{accent-color:#2563eb}.opacity-75{opacity:0.75}.shadow-inner{--tw-shadow:inset 0 2px 4px 0 rgb(0 0 0 / 0.05);--tw-shadow-colored:inset 0 2px 4px 0 var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-sm{--tw-shadow:0 1px 2px 0 rgb(0 0 0 / 0.05);--tw-shadow-colored:0 1px 2px 0 var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.outline-none{outline:2px solid transparent;outline-offset:2px}.transition{transition-property:color, background-color, border-color, fill, stroke, opacity, box-shadow, transform, filter, -webkit-text-decoration-color, -webkit-backdrop-filter;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter, -webkit-text-decoration-color, -webkit-backdrop-filter;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.hover\:border-rose-300:hover{--tw-border-opacity:1;border-color:rgb(253 164 175 / var(--tw-border-opacity, 1))}.hover\:bg-blue-100:hover{--tw-bg-opacity:1;background-color:rgb(219 234 254 / var(--tw-bg-opacity, 1))}.hover\:bg-blue-700:hover{--tw-bg-opacity:1;background-color:rgb(29 78 216 / var(--tw-bg-opacity, 1))}.hover\:bg-rose-50:hover{--tw-bg-opacity:1;background-color:rgb(255 241 242 / var(--tw-bg-opacity, 1))}.hover\:bg-slate-200:hover{--tw-bg-opacity:1;background-color:rgb(226 232 240 / var(--tw-bg-opacity, 1))}.hover\:bg-slate-300:hover{--tw-bg-opacity:1;background-color:rgb(203 213 225 / var(--tw-bg-opacity, 1))}.hover\:bg-yellow-200:hover{--tw-bg-opacity:1;background-color:rgb(254 240 138 / var(--tw-bg-opacity, 1))}.hover\:text-rose-700:hover{--tw-text-opacity:1;color:rgb(190 18 60 / var(--tw-text-opacity, 1))}.focus\:border-blue-500:focus{--tw-border-opacity:1;border-color:rgb(59 130 246 / var(--tw-border-opacity, 1))}.focus\:ring-2:focus{--tw-ring-offset-shadow:var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);--tw-ring-shadow:var(--tw-ring-inset) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color);box-shadow:var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000)}.focus\:ring-blue-200:focus{--tw-ring-opacity:1;--tw-ring-color:rgb(191 219 254 / var(--tw-ring-opacity, 1))}.active\:bg-blue-800:active{--tw-bg-opacity:1;background-color:rgb(30 64 175 / var(--tw-bg-opacity, 1))}</style></head>
+</head>
 <body>
 
-    <!-- 隱藏測量沙盒：用於二元搜尋精準計算每張卡片可容納的字數 -->
+    <!-- 隱藏字元測量沙盒：精準計算單張卡片最大容納字元數 -->
     <div id="measureSandbox" aria-hidden="true">
-        <div id="measureContent" style="font-size: 13.7px;"><span class="unit-title-span title-bold title-highlight" data-unit-title="true">●大合照</span>
-(請自行引導)</div>
+        <div id="measureContent"></div>
+    </div>
+
+    <!-- 輕量通知訊息框 -->
+    <div id="toastBox" role="status" aria-live="polite">
+        <div id="toastInner" class="px-4 py-2.5 rounded-xl shadow-lg text-sm font-semibold flex items-center gap-2 bg-slate-800 text-white">
+            <span id="toastIcon">✅</span>
+            <span id="toastMessage">已儲存工作階段</span>
+        </div>
     </div>
 
     <div class="app-container" id="appContainer">
-        <!-- 左側：文稿輸入與控制區 -->
-        <div class="left-panel no-print" id="leftPanel">
-            <!-- 頂部標題列 -->
-            <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between bg-slate-50">
-                <div class="flex items-center gap-2">
-                    <span class="text-xl">🗂️</span>
-                    <div>
-                        <h1 class="text-base font-bold text-slate-800 leading-tight">手卡排版器</h1>
-                        <p class="text-xs text-slate-500">A4 八宮格 (A7) · 雙向即時同步</p>
+        <!-- ================= 左側面板：文稿編輯與控制區 ================= -->
+        <aside class="left-panel no-print" id="leftPanel">
+            <!-- 標題與自動儲存狀態列 -->
+            <header class="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between bg-slate-50 shrink-0 gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                    <span class="text-xl" aria-hidden="true">🗂️</span>
+                    <div class="min-w-0">
+                        <h1 class="text-base font-bold text-slate-800 leading-tight">手卡排版小工具</h1>
+                        <p class="text-[11px] text-slate-500 truncate">Power By Xun</p>
                     </div>
                 </div>
-                <div class="flex items-center gap-2">
-                    <span id="cardCountBadge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-blue-100 text-blue-700">共 24 張手卡</span>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <span id="saveStatusBadge" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap" title="資料自動儲存在此瀏覽器本地空間">☁️ 已儲存 --:--</span>
+                    <span id="cardCountBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-blue-100 text-blue-700 whitespace-nowrap">共 1 張 (1 頁)</span>
                 </div>
-            </div>
+            </header>
 
-            <!-- 💡 使用者小撇步 (依指定文字呈現) -->
-            <div class="mx-4 mt-3 p-3 rounded-lg bg-blue-50/90 border border-blue-200 text-xs text-blue-900 space-y-1.5 shadow-sm">
-                <div class="font-bold text-blue-800 flex items-center gap-1 text-sm">
+            <!-- 💡 使用者小撇步 (精緻 12px 字級並保留左側圓點標示) -->
+            <section class="mx-4 mt-2.5 p-2.5 rounded-xl bg-blue-50/90 border border-blue-200 shadow-sm shrink-0">
+                <div class="font-bold text-blue-800 flex items-center gap-1 text-xs mb-1">
                     <span>💡 使用者小撇步</span>
                 </div>
-                <ul class="list-disc list-inside space-y-1 text-blue-900/90 leading-relaxed">
-                    <li><code class="bg-blue-100 px-1 py-0.5 rounded font-bold text-blue-950">●程序名稱</code>、<code class="bg-blue-100 px-1 py-0.5 rounded font-bold text-blue-950">［程序名稱］</code>或 <code class="bg-blue-100 px-1 py-0.5 rounded font-bold text-blue-950">【單元名稱】</code>，開頭的段落，會自動強制換一張新手卡。</li>
+                <ul class="list-disc pl-4 text-xs leading-snug space-y-1 text-slate-600" style="list-style-type: disc; padding-left: 1.25rem; font-size: 12px; line-height: 1.5;">
+                    <li>●程序名稱、［程序名稱］或 【單元名稱】，開頭的段落，會自動強制換一張新手卡。</li>
                     <li>右側預覽區的卡片可以直接點擊修改文字，修改內容會自動同步回左側輸入框。</li>
                     <li>點擊「列印 / 匯出 PDF」後會生成輔助裁切線，印出後十字對齊裁切即可。</li>
                 </ul>
+            </section>
+
+            <!-- 主文稿輸入區 -->
+            <div class="flex-1 px-4 py-2.5 flex flex-col min-h-0">
+                <textarea id="inputArea" class="w-full flex-1 p-3.5 rounded-xl border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 outline-none resize-none text-sm leading-relaxed text-slate-800 shadow-inner bg-white custom-scroll" placeholder="請在此貼上或輸入主持稿...">
+●程序A
+A：大家好!
+B：大家好！
+[程序B]
+A：謝謝以上分享人員!
+B：讓我們再次掌聲謝謝他們
+【程序C】
+A：以上恭喜大家!
+B：期待下次見面！</textarea>
             </div>
 
-            <!-- 📍 程序快速跳轉列 -->
-            <div class="px-4 pt-2.5 pb-1">
-                <div class="flex items-center justify-between mb-1">
-                    <span class="text-xs font-bold text-slate-500 flex items-center gap-1">
-                        📍 程序單元快速跳轉（點擊左右同步定位）：
-                    </span>
+            <!-- 左側底部精簡控制列 -->
+            <footer class="px-4 py-3 border-t border-slate-200 bg-slate-50 space-y-2 shrink-0">
+                <!-- 第一排：版型格數切換 (2×4 / 2×5) -->
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-bold text-slate-700 whitespace-nowrap">手卡版型：</span>
+                    <div class="flex-1 flex items-center p-0.5 rounded-xl bg-slate-200/80 border border-slate-300/70 gap-1">
+                        <button id="layoutBtn2x4" type="button" class="flex-1 px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer bg-white text-blue-700 shadow-sm">
+                            2 欄 × 4 列 (8張)
+                        </button>
+                        <button id="layoutBtn2x5" type="button" class="flex-1 px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer text-slate-600 hover:text-slate-900">
+                            2 欄 × 5 列 (10張)
+                        </button>
+                    </div>
                 </div>
-                <div id="unitNavBar" class="flex items-center gap-1.5 overflow-x-auto pb-1.5 scrollbar-thin"><button type="button" class="unit-pill " data-card-index="1"><span>●注意事項、題目三唱</span><span class="opacity-75 font-mono text-[10px]">Card 1</span></button><button type="button" class="unit-pill " data-card-index="2"><span>【司儀開場】</span><span class="opacity-75 font-mono text-[10px]">Card 2</span></button><button type="button" class="unit-pill" data-card-index="4"><span>●致歡迎詞</span><span class="opacity-75 font-mono text-[10px]">Card 4</span></button><button type="button" class="unit-pill" data-card-index="6"><span>●頒贈禮物</span><span class="opacity-75 font-mono text-[10px]">Card 6</span></button><button type="button" class="unit-pill " data-card-index="10"><span>【唱名、頒贈禮物】</span><span class="opacity-75 font-mono text-[10px]">Card 10</span></button><button type="button" class="unit-pill " data-card-index="11"><span>●年度影片</span><span class="opacity-75 font-mono text-[10px]">Card 11</span></button><button type="button" class="unit-pill " data-card-index="13"><span>●地區聚光燈</span><span class="opacity-75 font-mono text-[10px]">Card 13</span></button><button type="button" class="unit-pill " data-card-index="14"><span>●「幸福 1+1」體驗（請依…</span><span class="opacity-75 font-mono text-[10px]">Card 14</span></button><button type="button" class="unit-pill " data-card-index="15"><span>【親子搭檔分享，於創價家族培…</span><span class="opacity-75 font-mono text-[10px]">Card 15</span></button><button type="button" class="unit-pill " data-card-index="16"><span>【達成折伏之會員與新入會會員…</span><span class="opacity-75 font-mono text-[10px]">Card 16</span></button><button type="button" class="unit-pill " data-card-index="18"><span>【長期陪伴、鼓勵夥伴（如久未…</span><span class="opacity-75 font-mono text-[10px]">Card 18</span></button><button type="button" class="unit-pill " data-card-index="19"><span>【以信心創造各項實證及挑戰弘…</span><span class="opacity-75 font-mono text-[10px]">Card 19</span></button><button type="button" class="unit-pill " data-card-index="20"><span>●總結</span><span class="opacity-75 font-mono text-[10px]">Card 20</span></button><button type="button" class="unit-pill " data-card-index="22"><span>●題目三唱</span><span class="opacity-75 font-mono text-[10px]">Card 22</span></button><button type="button" class="unit-pill " data-card-index="24"><span>●大合照</span><span class="opacity-75 font-mono text-[10px]">Card 24</span></button></div>
-            </div>
 
-            <!-- 司儀稿輸入框 -->
-            <div class="flex-1 px-4 py-2 flex flex-col min-h-0">
-                <textarea id="scriptInput" class="w-full flex-1 p-3.5 rounded-lg border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 outline-none resize-none text-sm leading-relaxed text-slate-800 font-normal shadow-inner bg-white" placeholder="請在此貼上或輸入主持稿...">●注意事項
-各位貴賓您好，會議即將在五分鐘後開始，請將您的手機轉為震動或靜音模式。
-現場備有茶水與點心，歡迎自行取用。
-
-【司儀開場】
-主持人A：各位來賓、各位夥伴，大家早安！歡迎蒞臨今天的年度盛會。
-主持人B：這是3、4月份日本東京八王子滿枝綻放的櫻花，在春日藍天下展現生命的燦爛與自然之美。正如我們今年充滿希望與活力的嶄新起點！
-
-［程序名稱］
-接下來我們即將進入今天最受矚目的頒獎與分享環節，請大家以最熱烈的掌聲歡迎代表上台！
-
-【原田會長賀詞】
-在這個充滿意義的日子裡，謹向所有在各自崗位上持續奮鬥、展現溫暖光芒的朋友們，致上最誠摯的敬意與祝福。當我們懷抱堅定的信念向前邁進，每一步都將開創出嶄新的歷史篇章。讓我們攜手並肩，以最燦爛的笑容迎接未來的每一個挑戰，迎向充滿希望的明日！</textarea>
-            </div>
-
-            <!-- 左下底部操作列 -->
-            <div class="px-4 py-3 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-2">
-                    <label for="globalFontSize" class="text-xs font-bold text-slate-700 whitespace-nowrap">預設字體：</label>
-                    <input type="range" id="globalFontSize" min="12" max="36" step="0.1" value="20.0" class="w-24 accent-blue-600 cursor-pointer">
-                    <span id="globalFontSizeVal" class="text-xs font-bold font-mono text-blue-700 w-12">13.7px</span>
-                    <button id="resetCardFontsBtn" type="button" title="將所有單張微調過的卡片字體重設為預設大小" class="text-xs px-2 py-1 rounded bg-slate-200 hover:bg-slate-300 text-slate-700 font-medium transition">
+                <!-- 第二排：預設字體三向同步微調 (10.0 ~ 26.0，預設 15.0px，0.1px 刻度) + 重設單卡字級 -->
+                <div class="flex items-center justify-between gap-1.5 flex-wrap">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        <label for="globalFontSize" class="text-xs font-bold text-slate-700 whitespace-nowrap">預設字體：</label>
+                        <input type="range" id="globalFontSize" min="10" max="26" step="0.1" value="15.0" class="w-20 sm:w-24 accent-blue-600 cursor-pointer">
+                        <div class="inline-flex items-center rounded-lg border border-slate-300 bg-white overflow-hidden shadow-sm">
+                            <button id="globalFontDecBtn" type="button" title="縮小預設字體 (-0.1px)" class="px-2 py-0.5 text-xs font-bold text-slate-700 hover:bg-slate-100 active:bg-slate-200 transition cursor-pointer select-none">-</button>
+                            <input type="number" id="globalFontSizeNum" min="10" max="26" step="0.1" value="15.0" aria-label="直接輸入預設字體大小" class="w-12 text-center text-xs font-bold font-mono text-blue-700 border-x border-slate-200 py-0.5 outline-none focus:bg-blue-50">
+                            <button id="globalFontIncBtn" type="button" title="放大預設字體 (+0.1px)" class="px-2 py-0.5 text-xs font-bold text-slate-700 hover:bg-slate-100 active:bg-slate-200 transition cursor-pointer select-none">+</button>
+                        </div>
+                        <span class="text-[11px] font-mono text-slate-500">px</span>
+                    </div>
+                    <button id="resetCardFontsBtn" type="button" class="text-[11px] px-2 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold transition cursor-pointer whitespace-nowrap" title="清除個別手卡的自訂字級，統一恢復為預設字體">
                         重設單卡字級
                     </button>
                 </div>
 
-                <button id="printBtn" type="button" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm transition cursor-pointer">
-                    <span>🖨️</span>
-                    <span>列印 / 匯出 PDF</span>
-                </button>
-            </div>
-        </div>
-
-        <!-- 中間：左右寬度拖曳分隔線 -->
-        <div class="resizer no-print" id="dragResizer" title="左右拖曳可調整編輯區與預覽區寬度"></div>
-
-        <!-- 右側：A4 八宮格手卡即時預覽與直接編輯區 -->
-        <div class="right-panel" id="rightPanel">
-            <!-- 右上工具列（格式與螢光筆控制） -->
-            <div class="right-toolbar no-print px-5 py-2.5 bg-white border-b border-slate-300 flex flex-wrap items-center justify-between gap-2 shadow-sm z-10">
-                <div class="flex items-center gap-1.5 flex-wrap">
-                    <span class="text-xs font-bold text-slate-600 mr-1">標題與選取文字樣式：</span>
-
-                    <button id="btnToggleBold" type="button" class="px-2.5 py-1 rounded text-xs font-bold border border-slate-300 bg-slate-100 hover:bg-slate-200 text-slate-800 flex items-center gap-1 transition cursor-pointer" title="將反白文字或當前卡片標題切換粗體">
-                        <span class="font-black">B</span>
-                        <span>加粗 / 取消</span>
-                    </button>
-
-                    <button id="btnToggleHighlight" type="button" class="px-2.5 py-1 rounded text-xs font-bold border border-amber-300 bg-yellow-100 hover:bg-yellow-200 text-slate-800 flex items-center gap-1 transition cursor-pointer" title="將反白文字或當前卡片標題切換螢光筆底色">
-                        <span>🖍️</span>
-                        <span>螢光筆 / 取消</span>
-                    </button>
-
-                    <button id="btnClearFormatting" type="button" class="px-2.5 py-1 rounded text-xs font-semibold border border-slate-300 bg-white hover:bg-rose-50 hover:border-rose-300 hover:text-rose-700 text-slate-700 flex items-center gap-1 transition cursor-pointer" title="取消選取文字或當前手卡標題的加粗及螢光筆">
-                        <span>🧹</span>
-                        <span>取消加粗及螢光筆</span>
-                    </button>
-
-                    <div class="h-4 w-px bg-slate-300 mx-1"></div>
-
-                    <button id="btnGlobalAutoStyle" type="button" class="px-2.5 py-1 rounded text-xs font-semibold border border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100 transition cursor-pointer" title="一鍵切換全篇所有 ●、［］、【】 標題的預設加粗與螢光筆">
-                        ✨ 全部標題預設凸顯：開啟中
+                <!-- 第三排：標題樣式全域開關 (標題自動加粗 / 標題自動螢光筆 / 清除標題樣式) -->
+                <div class="flex items-center justify-between gap-1.5 flex-wrap">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        <button id="btnToggleAutoBold" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-blue-300 bg-blue-50 text-blue-700 transition cursor-pointer">
+                            🅱️ 標題自動加粗：開
+                        </button>
+                        <button id="btnToggleAutoHighlight" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-amber-300 bg-yellow-100 text-amber-900 transition cursor-pointer">
+                            🖍️ 標題自動螢光筆：開
+                        </button>
+                    </div>
+                    <button id="btnClearTitleStyles" type="button" class="text-[11px] px-2 py-1 rounded-lg bg-white hover:bg-rose-50 hover:text-rose-700 hover:border-rose-300 border border-slate-300 text-slate-600 font-semibold transition cursor-pointer whitespace-nowrap" title="關閉全域與所有單卡的標題加粗與螢光筆">
+                        清除標題樣式
                     </button>
                 </div>
 
-                <div class="text-xs text-slate-500 flex items-center gap-2">
-                    <span>💡 滑鼠移至卡片右上角可單獨調字級 (<code class="font-bold text-slate-700">A-</code> / <code class="font-bold text-slate-700">A+</code>)</span>
+                <!-- 第四排：工作階段儲存、恢復預設範本與列印/匯出 PDF -->
+                <div class="flex items-center gap-1.5 pt-0.5">
+                    <button id="saveSessionBtn" type="button" title="立即將目前稿件、版型與字級設定儲存至瀏覽器" class="px-2.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-xs flex items-center justify-center gap-1 shadow-sm transition cursor-pointer whitespace-nowrap">
+                        <span>☁️</span>
+                        <span>立即儲存</span>
+                    </button>
+
+                    <button id="resetDefaultBtn" type="button" title="清空目前儲存的工作階段，還原為初始預設範本" class="px-2.5 py-2 rounded-xl bg-slate-200 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-300 border border-transparent text-slate-700 font-bold text-xs flex items-center justify-center gap-1 transition cursor-pointer whitespace-nowrap">
+                        <span id="resetDefaultIcon">🔄</span>
+                        <span id="resetDefaultText">恢復預設範本</span>
+                    </button>
+
+                    <button id="printBtn" type="button" class="flex-1 px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer whitespace-nowrap">
+                        <span>🖨️</span>
+                        <span>列印 / 匯出 PDF</span>
+                    </button>
+                </div>
+            </footer>
+        </aside>
+
+        <!-- 中間：可拖曳垂直分隔條 -->
+        <div class="resizer no-print" id="dragResizer" title="左右拖曳調整編輯區與預覽區寬度"></div>
+
+        <!-- ================= 右側面板：程序快速跳轉列與 A4 即時預覽區 ================= -->
+        <main class="right-panel" id="rightPanel">
+            <!-- 頂部黏性程序快速跳轉列 (列印時自動隱藏) -->
+            <div class="right-toolbar no-print sticky top-0 px-4 py-2 bg-white border-b border-slate-300 flex items-center justify-between gap-3 shadow-sm z-20 shrink-0">
+                <div class="flex items-center gap-2 min-w-0 flex-1">
+                    <span class="text-xs font-bold text-slate-600 whitespace-nowrap shrink-0"> 程序：</span>
+                    <div id="unitNavBar" class="flex items-center gap-1.5 overflow-x-auto py-0.5 custom-scroll"></div>
+                </div>
+                <div class="hidden xl:flex items-center gap-2 shrink-0 text-[11px] text-slate-500">
+                    <span id="activeCardStatus" class="font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200">Card 1</span>
+                    <span>懸停卡片右上角可微調單卡字級 (<code class="font-bold text-slate-700">A-</code>/<code class="font-bold text-slate-700">A+</code>)</span>
                 </div>
             </div>
 
             <!-- A4 畫布預覽容器 -->
-            <div id="previewContainer"><div class="a4-page"><div class="cue-card " data-card-index="1"><div class="card-floating-toolbar no-print">
-                    <button type="button" class="mini-btn active-style" data-action="bold" title="切換此卡標題/選取文字加粗">B</button>
-                    <button type="button" class="mini-btn active-style" data-action="highlight" title="切換此卡標題/選取文字螢光筆">🖍️</button>
-                    <button type="button" class="mini-btn" data-action="clear" title="取消加粗及螢光筆">🧹</button>
-                    <span class="text-[10px] text-slate-300 mx-0.5">|</span>
-                    <button type="button" class="mini-btn" data-action="font-dec" title="縮小此張手卡字體 (-0.1px)">A-</button>
-                    <span class="text-[10px] font-mono font-bold text-slate-600 px-0.5">13.7</span>
-                    <button type="button" class="mini-btn" data-action="font-inc" title="放大此張手卡字體 (+0.1px)">A+</button>
-                </div><div class="card-content" contenteditable="true" spellcheck="false" data-card-index="1" style="font-size: 13.7px;"><span class="unit-title-span title-bold title-highlight" data-unit-title="true">●注意事項、題目三唱 </span>
-司儀：大家(早/午/晚)安，歡迎大家前來參加○○地區友好總會！精彩節目即將開始，兩點注意事項在此提醒大家：
-1. 為使程序順利進行，請將手機調至震動或關機。
-2. 拍照時，請勿影響他人與程序進行。拍攝之照片或影片如欲上傳網路平臺，請注意未經當事人同意，不可將含有可辨識當事人之照片或影片上傳。
-以上感謝大家的配合。
-首先請_______(職稱)_______(姓名)先生/女士帶領我們題目三唱。</div><div class="card-page-num">Card 1</div></div><div class="cue-card " data-card-index="2"><div class="card-floating-toolbar no-print">
-                    <button type="button" class="mini-btn active-style" data-action="bold" title="切換此卡標題/選取文字加粗">B</button>
-                    <button type="button" class="mini-btn active-style" data-action="highlight" title="切換此卡標題/選取文字螢光筆">🖍️</button>
-                    <button type="button" class="mini-btn" data-action="clear" title="取消加粗及螢光筆">🧹</button>
-                    <span class="text-[10px] text-slate-300 mx-0.5">|</span>
-                    <button type="button" class="mini-btn" data-action="font-dec" title="縮小此張手卡字體 (-0.1px)">A-</button>
-                    <span class="text-[10px] font-mono font-bold text-slate-600 px-0.5">13.7</span>
-                    <button type="button" class="mini-btn" data-action="font-inc" title="放大此張手卡字體 (+0.1px)">A+</button>
-                </div><div class="card-content" contenteditable="true" spellcheck="false" data-card-index="2" style="font-size: 13.7px;"><span class="unit-title-span title-bold title-highlight" data-unit-title="true">【司儀開場】</span>
-主持人A+B：大家好！
-主持人A：歡迎來到○○地區友好總會，我是今天的主持人○○○。
-主持人B：我是○○○，今天一進來看到好多熟面孔，還有很多第一次來的新朋友，大家聚在一起的感覺，真的超級熱鬧的啦！
-主持人A：對呀！不知道大家剛剛進來的時候，有沒有到我們特別佈置的互動區逛逛、拍拍照呢？（▲有！）
-主持人B：今年的總會，我們特別準備了一點小驚喜，這次特別規劃了_____________（簡單介紹互動區），就是希望讓大家一進到會館，就感受到我們滿滿的熱情</div><div class="card-page-num">Card 2</div></div><div class="cue-card " data-card-index="3"><div class="card-floating-toolbar no-print">
-                    <button type="button" class="mini-btn active-style" data-action="bold" title="切換此卡標題/選取文字加粗">B</button>
-                    <button type="button" class="mini-btn active-style" data-action="highlight" title="切換此卡標題/選取文字螢光筆">🖍️</button>
-                    <button type="button" class="mini-btn" data-action="clear" title="取消加粗及螢光筆">🧹</button>
-                    <span class="text-[10px] text-slate-300 mx-0.5">|</span>
-                    <button type="button" class="mini-btn" data-action="font-dec" title="縮小此張手卡字體 (-0.1px)">A-</button>
-                    <span class="text-[10px] font-mono font-bold text-slate-600 px-0.5">13.7</span>
-                    <button type="button" class="mini-btn" data-action="font-inc" title="放大此張手卡字體 (+0.1px)">A+</button>
-                </div><div class="card-content" contenteditable="true" spellcheck="false" data-card-index="3" style="font-size: 13.7px;">與用心。
-主持人A：沒錯！大家剛剛在互動區，都有加入創價的LINE官方帳號嗎？（▲有！）還來不及加入也沒關係，我們在螢幕上幫大家準備了創價的LINE官方帳號QR Code（▲投影QR Code之PPT），大家可以拿起手機掃描加入，隨時掌握我們的幸福資訊喔！（▲請稍等參加人員掃描加入）
-主持人B：謝謝大家！為了讓今天的總會有個最棒的開始，首先邀請最可愛、活潑的未來部小朋友們，帶來活力四射的演出。
-主持人A+B：讓我們用最熱情的掌聲來歡迎他們！</div><div class="card-page-num">Card 3</div></div><div class="cue-card" data-card-index="4"><div class="card-floating-toolbar no-print">
-                    <button type="button" class="mini-btn active-style" data-action="bold" title="切換此卡標題/選取文字加粗">B</button>
-                    <button type="button" class="mini-btn active-style" data-action="highlight" title="切換此卡標題/選取文字螢光筆">🖍️</button>
-                    <button type="button" class="mini-btn" data-action="clear" title="取消加粗及螢光筆">🧹</button>
-                    <span class="text-[10px] text-slate-300 mx-0.5">|</span>
-                    <button type="button" class="mini-btn" data-action="font-dec" title="縮小此張手卡字體 (-0.1px)">A-</button>
-                    <span class="text-[10px] font-mono font-bold text-slate-600 px-0.5">13.7</span>
-                    <button type="button" class="mini-btn" data-action="font-inc" title="放大此張手卡字體 (+0.1px)">A+</button>
-                </div><div class="card-content" contenteditable="true" spellcheck="false" data-card-index="4" style="font-size: 13.7px;"><span class="unit-title-span title-bold title-highlight" data-unit-title="true">●致歡迎詞 </span>
-主持人B：大家說，剛剛的表演精不精彩？（▲精彩！）讓我們用最熱烈的掌聲，再次謝謝這群最可愛的小朋友們！
-主持人A：接下來的節目太令人期待了，還有什麼精彩的內容要帶給大家呢？
-主持人B：帶著這份滿滿的活力，我們馬上要來迎接新年度的嶄新出發啦！今天我們_______地區的大家長也特別盛裝打扮，迫不及待要來跟大家見面了。
-主持人A：讓我們掌聲歡迎最堅強、可靠的○○地區黃金柱，地區部長_______先生。
-主持人B：以及最明朗、溫暖的地區太陽，地區婦人部</div><div class="card-page-num">Card 4</div></div><div class="cue-card active-card" data-card-index="5"><div class="card-floating-toolbar no-print">
-                    <button type="button" class="mini-btn active-style" data-action="bold" title="切換此卡標題/選取文字加粗">B</button>
-                    <button type="button" class="mini-btn active-style" data-action="highlight" title="切換此卡標題/選取文字螢光筆">🖍️</button>
-                    <button type="button" class="mini-btn" data-action="clear" title="取消加粗及螢光筆">🧹</button>
-                    <span class="text-[10px] text-slate-300 mx-0.5">|</span>
-                    <button type="button" class="mini-btn" data-action="font-dec" title="縮小此張手卡字體 (-0.1px)">A-</button>
-                    <span class="text-[10px] font-mono font-bold text-slate-600 px-0.5">13.7</span>
-                    <button type="button" class="mini-btn" data-action="font-inc" title="放大此張手卡字體 (+0.1px)">A+</button>
-                </div><div class="card-content" contenteditable="true" spellcheck="false" data-card-index="5" style="font-size: 13.7px;">長_______女士為大家致歡迎詞。
-主持人A+B：</div><div class="card-page-num">Card 5</div></div><div class="cue-card" data-card-index="6"><div class="card-floating-toolbar no-print">
-                    <button type="button" class="mini-btn active-style" data-action="bold" title="切換此卡標題/選取文字加粗">B</button>
-                    <button type="button" class="mini-btn active-style" data-action="highlight" title="切換此卡標題/選取文字螢光筆">🖍️</button>
-                    <button type="button" class="mini-btn" data-action="clear" title="取消加粗及螢光筆">🧹</button>
-                    <span class="text-[10px] text-slate-300 mx-0.5">|</span>
-                    <button type="button" class="mini-btn" data-action="font-dec" title="縮小此張手卡字體 (-0.1px)">A-</button>
-                    <span class="text-[10px] font-mono font-bold text-slate-600 px-0.5">13.7</span>
-                    <button type="button" class="mini-btn" data-action="font-inc" title="放大此張手卡字體 (+0.1px)">A+</button>
-                </div><div class="card-content" contenteditable="true" spellcheck="false" data-card-index="6" style="font-size: 13.7px;"><span class="unit-title-span title-bold title-highlight" data-unit-title="true">●頒贈禮物 </span>
-主持人A：今年舉辦了很多精彩又豐富的活動，學會能不斷擴展幸福與和平的網絡，一切都要歸功於會員無私的付出哦。
-主持人B：尤其每個月到聚點參加座談會，都能感受到屋主的熱情與用心，大家說是不是啊（▲是！）。
-主持人A：為了感謝無私的活動聚點提供者，學會特別以國際創價學會會長，也是知名攝影家－池田大作先生的攝影作品，製作成深具意義的年曆來贈送給聚點提供者。
-主持人B：每幅作品都是池田先生用心將他對生命、對大自然的熱愛，所記錄下的景物。</div><div class="card-page-num">Card 6</div></div><div class="cue-card " data-card-index="7"><div class="card-floating-toolbar no-print">
-                    <button type="button" class="mini-btn active-style" data-action="bold" title="切換此卡標題/選取文字加粗">B</button>
-                    <button type="button" class="mini-btn active-style" data-action="highlight" title="切換此卡標題/選取文字螢光筆">🖍️</button>
-                    <button type="button" class="mini-btn" data-action="clear" title="取消加粗及螢光筆">🧹</button>
-                    <span class="text-[10px] text-slate-300 mx-0.5">|</span>
-                    <button type="button" class="mini-btn" data-action="font-dec" title="縮小此張手卡字體 (-0.1px)">A-</button>
-                    <span class="text-[10px] font-mono font-bold text-slate-600 px-0.5">13.7</span>
-                    <button type="button" class="mini-btn" data-action="font-inc" title="放大此張手卡字體 (+0.1px)">A+</button>
-                </div><div class="card-content" contenteditable="true" spellcheck="false" data-card-index="7" style="font-size: 13.7px;">主持人A：（▲投影年曆之PPT）這是1、2月份英國・倫敦著名的歷史建築，作品中飄揚的各國旗幟，象徵世界和平的願景。
-主持人B：這是3、4月份日本東京八王子滿枝綻放的櫻花，在春日藍天下展現生命的燦爛與自然之美。
-主持人A：這是5、6月份日本・福島的湖畔，青山環抱碧藍湖水與層層綠意交織，呈現出大自然的生命力。
-主持人B：這是7、8月份 美國・夏威夷的沙灘，海花拍打著金色沙灘，人們自在的享受陽光與海洋，洋溢著夏日的活力。
-主持人A：這是9、10月份法國・比耶夫雷的市集，色彩繽紛的蔬果陳列於架上，感受當地民眾生活的風情。</div><div class="card-page-num">Card 7</div></div><div class="cue-card " data-card-index="8"><div class="card-floating-toolbar no-print">
-                    <button type="button" class="mini-btn active-style" data-action="bold" title="切換此卡標題/選取文字加粗">B</button>
-                    <button type="button" class="mini-btn active-style" data-action="highlight" title="切換此卡標題/選取文字螢光筆">🖍️</button>
-                    <button type="button" class="mini-btn" data-action="clear" title="取消加粗及螢光筆">🧹</button>
-                    <span class="text-[10px] text-slate-300 mx-0.5">|</span>
-                    <button type="button" class="mini-btn" data-action="font-dec" title="縮小此張手卡字體 (-0.1px)">A-</button>
-                    <span class="text-[10px] font-mono font-bold text-slate-600 px-0.5">13.7</span>
-                    <button type="button" class="mini-btn" data-action="font-inc" title="放大此張手卡字體 (+0.1px)">A+</button>
-                </div><div class="card-content" contenteditable="true" spellcheck="false" data-card-index="8" style="font-size: 13.7px;">主持人B：這是11、12月份東京・八王子的夕陽，遠山層疊映襯靜謐的橘紅暮色，令人感受到大自然的深遠寧靜。（▲可視活動流程需要，擇其中2-3頁PPT介紹即可）</div><div class="card-page-num">Card 8</div></div></div><div class="a4-page"><div class="cue-card " data-card-index="9"><div class="card-floating-toolbar no-print">
-                    <button type="button" class="mini-btn active-style" data-action="bold" title="切換此卡標題/選取文字加粗">B</button>
-                    <button type="button" class="mini-btn active-style" data-action="highlight" title="切換此卡標題/選取文字螢光筆">🖍️</button>
-                    <button type="button" class="mini-btn" data-action="clear" title="取消加粗及螢光筆">🧹</button>
-                    <span class="text-[10px] text-slate-300 mx-0.5">|</span>
-                    <button type="button" class="mini-btn" data-action="font-dec" title="縮小此張手卡字體 (-0.1px)">A-</button>
-                    <span class="text-[10px] font-mono font-bold text-slate-600 px-0.5">13.7</span>
-                    <button type="button" class="mini-btn" data-action="font-inc" title="放大此張手卡字體 (+0.1px)">A+</button>
-                </div><div class="card-content" contenteditable="true" spellcheck="false" data-card-index="9" style="font-size: 13.7px;">主持人A：哇！每一張都很漂亮耶！
-主持人B：除了年曆裡的世界美景，其實還有一道最美麗的風景喔。
-主持人A：沒錯！那就是每一次屋主為大家敞開家門時，那無私奉獻的笑容跟熱情！
-主持人B：為了把這份感謝傳達給大家，現在我們請_______(職稱)_______(姓名）先生/女士代表學會頒贈。
-主持人A：接著，讓我們邀請聚點提供者依唱名順序上台。</div><div class="card-page-num">Card 9</div></div><div class="cue-card " data-card-index="10"><div class="card-floating-toolbar no-print">
-                    <button type="button" class="mini-btn active-style" data-action="bold" title="切換此卡標題/選取文字加粗">B</button>
-                    <button type="button" class="mini-btn active-style" data-action="highlight" title="切換此卡標題/選取文字螢光筆">🖍️</button>
-                    <button type="button" class="mini-btn" data-action="clear" title="取消加粗及螢光筆">🧹</button>
-                    <span class="text-[10px] text-slate-300 mx-0.5">|</span>
-                    <button type="button" class="mini-btn" data-action="font-dec" title="縮小此張手卡字體 (-0.1px)">A-</button>
-                    <span class="text-[10px] font-mono font-bold text-slate-600 px-0.5">13.7</span>
-                    <button type="button" class="mini-btn" data-action="font-inc" title="放大此張手卡字體 (+0.1px)">A+</button>
-                </div><div class="card-content" contenteditable="true" spellcheck="false" data-card-index="10" style="font-size: 13.7px;"><span class="unit-title-span title-bold title-highlight" data-unit-title="true">【唱名、頒贈禮物】</span>
-主持人B：請大家面對前方的攝影鏡頭，露出您最燦爛的笑容。3.2.1.謝謝大家。
-主持人A：請前輩及受獎者依服務人員引導回座。</div><div class="card-page-num">Card 10</div></div><div class="cue-card " data-card-index="11"><div class="card-floating-toolbar no-print">
-                    <button type="button" class="mini-btn active-style" data-action="bold" title="切換此卡標題/選取文字加粗">B</button>
-                    <button type="button" class="mini-btn active-style" data-action="highlight" title="切換此卡標題/選取文字螢光筆">🖍️</button>
-                    <button type="button" class="mini-btn" data-action="clear" title="取消加粗及螢光筆">🧹</button>
-                    <span class="text-[10px] text-slate-300 mx-0.5">|</span>
-                    <button type="button" class="mini-btn" data-action="font-dec" title="縮小此張手卡字體 (-0.1px)">A-</button>
-                    <span class="text-[10px] font-mono font-bold text-slate-600 px-0.5">13.7</span>
-                    <button type="button" class="mini-btn" data-action="font-inc" title="放大此張手卡字體 (+0.1px)">A+</button>
-                </div><div class="card-content" contenteditable="true" spellcheck="false" data-card-index="11" style="font-size: 13.7px;"><span class="unit-title-span title-bold title-highlight" data-unit-title="true">●年度影片</span>
-主持人A：回顧今年，大家應該都過得超級充實吧？除了我們每個月參加的各項活動外，還有深獲外界好評的青年團隊演出、藝文展覽及創價公演！
-主持人B：對呀！最特別的是，學會推廣防災士培訓，今年國慶日還首度受邀參加遊行耶！展現了創價致力推動永續、守護社區的團結力量。
-主持人A：沒錯！而且不只這樣喔，今年創價在亞太永續博覽會的展出，也獲得了外界大大的肯定哦！
-主持人B：大家是不是也跟我們一樣，覺得今年真的很精彩呢？（▲是！）
-主持人A：一時之間無法細數每一個感動時刻，所以我們</div><div class="card-page-num">Card 11</div></div><div class="cue-card " data-card-index="12"><div class="card-floating-toolbar no-print">
-                    <button type="button" class="mini-btn active-style" data-action="bold" title="切換此卡標題/選取文字加粗">B</button>
-                    <button type="button" class="mini-btn active-style" data-action="highlight" title="切換此卡標題/選取文字螢光筆">🖍️</button>
-                    <button type="button" class="mini-btn" data-action="clear" title="取消加粗及螢光筆">🧹</button>
-                    <span class="text-[10px] text-slate-300 mx-0.5">|</span>
-                    <button type="button" class="mini-btn" data-action="font-dec" title="縮小此張手卡字體 (-0.1px)">A-</button>
-                    <span class="text-[10px] font-mono font-bold text-slate-600 px-0.5">13.7</span>
-                    <button type="button" class="mini-btn" data-action="font-inc" title="放大此張手卡字體 (+0.1px)">A+</button>
-                </div><div class="card-content" contenteditable="true" spellcheck="false" data-card-index="12" style="font-size: 13.7px;">特別把這些精彩畫面，濃縮成了一支年度影片喔！事不宜遲，我們趕快來觀賞吧！
-主持人A+B：請觀賞！</div><div class="card-page-num">Card 12</div></div><div class="cue-card " data-card-index="13"><div class="card-floating-toolbar no-print">
-                    <button type="button" class="mini-btn active-style" data-action="bold" title="切換此卡標題/選取文字加粗">B</button>
-                    <button type="button" class="mini-btn active-style" data-action="highlight" title="切換此卡標題/選取文字螢光筆">🖍️</button>
-                    <button type="button" class="mini-btn" data-action="clear" title="取消加粗及螢光筆">🧹</button>
-                    <span class="text-[10px] text-slate-300 mx-0.5">|</span>
-                    <button type="button" class="mini-btn" data-action="font-dec" title="縮小此張手卡字體 (-0.1px)">A-</button>
-                    <span class="text-[10px] font-mono font-bold text-slate-600 px-0.5">13.7</span>
-                    <button type="button" class="mini-btn" data-action="font-inc" title="放大此張手卡字體 (+0.1px)">A+</button>
-                </div><div class="card-content" contenteditable="true" spellcheck="false" data-card-index="13" style="font-size: 13.7px;"><span class="unit-title-span title-bold title-highlight" data-unit-title="true">●地區聚光燈</span>
-主持人A：看完影片，大家是不是跟我一樣，已經開始期待明年的活動了呢？
-主持人B：別急別急！今天的總會還有亮點喔！我們還特別規劃了『地區聚光燈』這個全新單元。
-主持人A：沒錯！這可是特別為了讓大家_______________________________(▲請依內容填寫)，所準備的特別節目！
-主持人B：馬上把時間交給ＯＯ部的ＯＯＯ，來為我們帶來_______________。
-主持人A+B：請掌聲歡迎。</div><div class="card-page-num">Card 13</div></div><div class="cue-card " data-card-index="14"><div class="card-floating-toolbar no-print">
-                    <button type="button" class="mini-btn active-style" data-action="bold" title="切換此卡標題/選取文字加粗">B</button>
-                    <button type="button" class="mini-btn active-style" data-action="highlight" title="切換此卡標題/選取文字螢光筆">🖍️</button>
-                    <button type="button" class="mini-btn" data-action="clear" title="取消加粗及螢光筆">🧹</button>
-                    <span class="text-[10px] text-slate-300 mx-0.5">|</span>
-                    <button type="button" class="mini-btn" data-action="font-dec" title="縮小此張手卡字體 (-0.1px)">A-</button>
-                    <span class="text-[10px] font-mono font-bold text-slate-600 px-0.5">13.7</span>
-                    <button type="button" class="mini-btn" data-action="font-inc" title="放大此張手卡字體 (+0.1px)">A+</button>
-                </div><div class="card-content" contenteditable="true" spellcheck="false" data-card-index="14" style="font-size: 13.7px;"><span class="unit-title-span title-bold title-highlight" data-unit-title="true">●「幸福 1+1」體驗（請依據發表內容選擇司儀稿版本）</span></div><div class="card-page-num">Card 14</div></div><div class="cue-card " data-card-index="15"><div class="card-floating-toolbar no-print">
-                    <button type="button" class="mini-btn active-style" data-action="bold" title="切換此卡標題/選取文字加粗">B</button>
-                    <button type="button" class="mini-btn active-style" data-action="highlight" title="切換此卡標題/選取文字螢光筆">🖍️</button>
-                    <button type="button" class="mini-btn" data-action="clear" title="取消加粗及螢光筆">🧹</button>
-                    <span class="text-[10px] text-slate-300 mx-0.5">|</span>
-                    <button type="button" class="mini-btn" data-action="font-dec" title="縮小此張手卡字體 (-0.1px)">A-</button>
-                    <span class="text-[10px] font-mono font-bold text-slate-600 px-0.5">13.7</span>
-                    <button type="button" class="mini-btn" data-action="font-inc" title="放大此張手卡字體 (+0.1px)">A+</button>
-                </div><div class="card-content" contenteditable="true" spellcheck="false" data-card-index="15" style="font-size: 13.7px;"><span class="unit-title-span title-bold title-highlight" data-unit-title="true">【親子搭檔分享，於創價家族培育後繼之體驗】</span>
-主持人A：回想我自己從小到大，都是在家人的鼓勵下開始參加活動的。
-主持人B：我也是！在成長過程中，無論遇到____________（可依實際情形，簡單分享受到家人的鼓勵與陪伴，因而開始信仰、發心或創造勝利體驗的過程），家人總是陪伴著我們一起用信心去挑戰！
-主持人A：今天我們也很高興邀請到________與_________一家人，來跟我們分享幸福 1+1 的體驗。
-主持人A+B：請大家用最熱烈的掌聲歡迎他們！</div><div class="card-page-num">Card 15</div></div><div class="cue-card " data-card-index="16"><div class="card-floating-toolbar no-print">
-                    <button type="button" class="mini-btn active-style" data-action="bold" title="切換此卡標題/選取文字加粗">B</button>
-                    <button type="button" class="mini-btn active-style" data-action="highlight" title="切換此卡標題/選取文字螢光筆">🖍️</button>
-                    <button type="button" class="mini-btn" data-action="clear" title="取消加粗及螢光筆">🧹</button>
-                    <span class="text-[10px] text-slate-300 mx-0.5">|</span>
-                    <button type="button" class="mini-btn" data-action="font-dec" title="縮小此張手卡字體 (-0.1px)">A-</button>
-                    <span class="text-[10px] font-mono font-bold text-slate-600 px-0.5">13.7</span>
-                    <button type="button" class="mini-btn" data-action="font-inc" title="放大此張手卡字體 (+0.1px)">A+</button>
-                </div><div class="card-content" contenteditable="true" spellcheck="false" data-card-index="16" style="font-size: 13.7px;"><span class="unit-title-span title-bold title-highlight" data-unit-title="true">【達成折伏之會員與新入會會員共同分享，以信心創造各項實證、相互鼓勵的感人體驗】</span>
-主持人A：其實，信仰佛法的目的，就是為了讓自己及身邊的朋友都能獲得幸福！創價會員懷抱著這樣的一念，鼓勵了許多身邊的親朋好友。
-主持人B：沒錯，回想我當時______________________（可依實際情形，簡單分享自己鼓勵朋友、與友人展開對話的過程），深刻體會到，當我們真心為別人努力時，自己也會跟著幸福起來，而且充滿生命力！
-主持人A：今天我們特別邀請到________與________，來與我們分享他們幸福 1+1的共戰體驗。</div><div class="card-page-num">Card 16</div></div></div><div class="a4-page"><div class="cue-card " data-card-index="17"><div class="card-floating-toolbar no-print">
-                    <button type="button" class="mini-btn active-style" data-action="bold" title="切換此卡標題/選取文字加粗">B</button>
-                    <button type="button" class="mini-btn active-style" data-action="highlight" title="切換此卡標題/選取文字螢光筆">🖍️</button>
-                    <button type="button" class="mini-btn" data-action="clear" title="取消加粗及螢光筆">🧹</button>
-                    <span class="text-[10px] text-slate-300 mx-0.5">|</span>
-                    <button type="button" class="mini-btn" data-action="font-dec" title="縮小此張手卡字體 (-0.1px)">A-</button>
-                    <span class="text-[10px] font-mono font-bold text-slate-600 px-0.5">13.7</span>
-                    <button type="button" class="mini-btn" data-action="font-inc" title="放大此張手卡字體 (+0.1px)">A+</button>
-                </div><div class="card-content" contenteditable="true" spellcheck="false" data-card-index="17" style="font-size: 13.7px;">主持人A+B：請大家用最熱烈的掌聲歡迎他們！</div><div class="card-page-num">Card 17</div></div><div class="cue-card " data-card-index="18"><div class="card-floating-toolbar no-print">
-                    <button type="button" class="mini-btn active-style" data-action="bold" title="切換此卡標題/選取文字加粗">B</button>
-                    <button type="button" class="mini-btn active-style" data-action="highlight" title="切換此卡標題/選取文字螢光筆">🖍️</button>
-                    <button type="button" class="mini-btn" data-action="clear" title="取消加粗及螢光筆">🧹</button>
-                    <span class="text-[10px] text-slate-300 mx-0.5">|</span>
-                    <button type="button" class="mini-btn" data-action="font-dec" title="縮小此張手卡字體 (-0.1px)">A-</button>
-                    <span class="text-[10px] font-mono font-bold text-slate-600 px-0.5">13.7</span>
-                    <button type="button" class="mini-btn" data-action="font-inc" title="放大此張手卡字體 (+0.1px)">A+</button>
-                </div><div class="card-content" contenteditable="true" spellcheck="false" data-card-index="18" style="font-size: 13.7px;"><span class="unit-title-span title-bold title-highlight" data-unit-title="true">【長期陪伴、鼓勵夥伴（如久未活動之會員），一起共戰之培育體驗】</span>
-主持人A：在人生的路上難免會遇到低潮，每當想放棄的時候，還好身邊都有前輩跟夥伴陪我們一起前進！
-主持人B：對呀，回想我當時_____________（可依實際情形，簡單分享被陪伴或鼓勵別人的感動），讓我體會到，一個人的真心是能撼動人心的！
-主持人A：今天我們特別邀請到_________，來跟我們分享這段感人的培育體驗。
-主持人A+B：請掌聲歡迎。</div><div class="card-page-num">Card 18</div></div><div class="cue-card " data-card-index="19"><div class="card-floating-toolbar no-print">
-                    <button type="button" class="mini-btn active-style" data-action="bold" title="切換此卡標題/選取文字加粗">B</button>
-                    <button type="button" class="mini-btn active-style" data-action="highlight" title="切換此卡標題/選取文字螢光筆">🖍️</button>
-                    <button type="button" class="mini-btn" data-action="clear" title="取消加粗及螢光筆">🧹</button>
-                    <span class="text-[10px] text-slate-300 mx-0.5">|</span>
-                    <button type="button" class="mini-btn" data-action="font-dec" title="縮小此張手卡字體 (-0.1px)">A-</button>
-                    <span class="text-[10px] font-mono font-bold text-slate-600 px-0.5">13.7</span>
-                    <button type="button" class="mini-btn" data-action="font-inc" title="放大此張手卡字體 (+0.1px)">A+</button>
-                </div><div class="card-content" contenteditable="true" spellcheck="false" data-card-index="19" style="font-size: 13.7px;"><span class="unit-title-span title-bold title-highlight" data-unit-title="true">【以信心創造各項實證及挑戰弘教擴大的勝利體驗】</span>
-主持人A：信仰最棒的地方，就是給了我們跨出舒適圈、不斷前進的勇氣。
-主持人B：真的！像我今年初，也給自己立下了要挑戰_______________的目標(可依實際情形，簡單分享今年創造的體驗，或是今年立下目標開始挑戰的目標)。在過程中透過唱題湧現智慧，不逃避困難，真的覺得有信心真好！
-主持人A：今天我們特別邀請到_________，來分享他兼顧信心與生活，創造勝利實證的體驗！
-主持人A+B：請掌聲歡迎。</div><div class="card-page-num">Card 19</div></div><div class="cue-card " data-card-index="20"><div class="card-floating-toolbar no-print">
-                    <button type="button" class="mini-btn active-style" data-action="bold" title="切換此卡標題/選取文字加粗">B</button>
-                    <button type="button" class="mini-btn active-style" data-action="highlight" title="切換此卡標題/選取文字螢光筆">🖍️</button>
-                    <button type="button" class="mini-btn" data-action="clear" title="取消加粗及螢光筆">🧹</button>
-                    <span class="text-[10px] text-slate-300 mx-0.5">|</span>
-                    <button type="button" class="mini-btn" data-action="font-dec" title="縮小此張手卡字體 (-0.1px)">A-</button>
-                    <span class="text-[10px] font-mono font-bold text-slate-600 px-0.5">13.7</span>
-                    <button type="button" class="mini-btn" data-action="font-inc" title="放大此張手卡字體 (+0.1px)">A+</button>
-                </div><div class="card-content" contenteditable="true" spellcheck="false" data-card-index="20" style="font-size: 13.7px;"><span class="unit-title-span title-bold title-highlight" data-unit-title="true">●總結</span>
-主持人A：哇，謝謝 __________________ 這麼棒的分享！讓我們再給他/他們一個熱烈的掌聲！
-主持人B：聽完真的覺得好感動喔，我也決意要_______________（簡單分享自己的新目標與決意），在新的一年好好挑戰，創造自己的勝利實證！
-主持人A：哇～太棒了！我也要__________（簡單分享自身決意）。
-主持人B：相信在座的大家，都跟我們一樣在心裡立下了新的目標，準備在新的一年創造屬於自己的勝利劇！
-主持人A：迎向嶄新的 2027 年，就讓我們一起勇躍前進！最後請______(職稱)_______(姓名)先生/女士，為</div><div class="card-page-num">Card 20</div></div><div class="cue-card " data-card-index="21"><div class="card-floating-toolbar no-print">
-                    <button type="button" class="mini-btn active-style" data-action="bold" title="切換此卡標題/選取文字加粗">B</button>
-                    <button type="button" class="mini-btn active-style" data-action="highlight" title="切換此卡標題/選取文字螢光筆">🖍️</button>
-                    <button type="button" class="mini-btn" data-action="clear" title="取消加粗及螢光筆">🧹</button>
-                    <span class="text-[10px] text-slate-300 mx-0.5">|</span>
-                    <button type="button" class="mini-btn" data-action="font-dec" title="縮小此張手卡字體 (-0.1px)">A-</button>
-                    <span class="text-[10px] font-mono font-bold text-slate-600 px-0.5">13.7</span>
-                    <button type="button" class="mini-btn" data-action="font-inc" title="放大此張手卡字體 (+0.1px)">A+</button>
-                </div><div class="card-content" contenteditable="true" spellcheck="false" data-card-index="21" style="font-size: 13.7px;">我們帶來今天的總結。
-主持人A+B：請掌聲歡迎。</div><div class="card-page-num">Card 21</div></div><div class="cue-card " data-card-index="22"><div class="card-floating-toolbar no-print">
-                    <button type="button" class="mini-btn active-style" data-action="bold" title="切換此卡標題/選取文字加粗">B</button>
-                    <button type="button" class="mini-btn active-style" data-action="highlight" title="切換此卡標題/選取文字螢光筆">🖍️</button>
-                    <button type="button" class="mini-btn" data-action="clear" title="取消加粗及螢光筆">🧹</button>
-                    <span class="text-[10px] text-slate-300 mx-0.5">|</span>
-                    <button type="button" class="mini-btn" data-action="font-dec" title="縮小此張手卡字體 (-0.1px)">A-</button>
-                    <span class="text-[10px] font-mono font-bold text-slate-600 px-0.5">13.7</span>
-                    <button type="button" class="mini-btn" data-action="font-inc" title="放大此張手卡字體 (+0.1px)">A+</button>
-                </div><div class="card-content" contenteditable="true" spellcheck="false" data-card-index="22" style="font-size: 13.7px;"><span class="unit-title-span title-bold title-highlight" data-unit-title="true">●題目三唱</span>
-主持人A：再次掌聲謝謝_______(職稱)_______(姓名)先生/女士 溫暖的鼓勵。
-主持人B：今天的總會不知不覺就到了尾聲啦！希望大家都收穫滿滿。
-主持人A：池田先生鼓勵：「要全力面對眼前的課題、奮戰的目標，贏得一次又一次的勝利，這樣就能夠一個個地超越苦惱，提升自身的境界。」今後不管遇到什麼樣的挑戰，我們都要以堅強的信心，勇躍前進！大家說好嗎？（▲好！）
-主持人B：今天的○○地區友好總會到此圓滿結束！感謝大家的參與。</div><div class="card-page-num">Card 22</div></div><div class="cue-card " data-card-index="23"><div class="card-floating-toolbar no-print">
-                    <button type="button" class="mini-btn active-style" data-action="bold" title="切換此卡標題/選取文字加粗">B</button>
-                    <button type="button" class="mini-btn active-style" data-action="highlight" title="切換此卡標題/選取文字螢光筆">🖍️</button>
-                    <button type="button" class="mini-btn" data-action="clear" title="取消加粗及螢光筆">🧹</button>
-                    <span class="text-[10px] text-slate-300 mx-0.5">|</span>
-                    <button type="button" class="mini-btn" data-action="font-dec" title="縮小此張手卡字體 (-0.1px)">A-</button>
-                    <span class="text-[10px] font-mono font-bold text-slate-600 px-0.5">13.7</span>
-                    <button type="button" class="mini-btn" data-action="font-inc" title="放大此張手卡字體 (+0.1px)">A+</button>
-                </div><div class="card-content" contenteditable="true" spellcheck="false" data-card-index="23" style="font-size: 13.7px;">主持人A：我們所在的_____會館___樓設有藝文中心，正在舉辦非常優質的________（展），非常推薦大家前往參觀。（依各會館狀況傳達）
-主持人B：回程路上請注意交通安全，也請記得將手機打開，以利會後家人聯絡。
-主持人A：待會題目三唱之後，請大家先別急著離開，我們一起留下一張最珍貴的大合照！
-主持人B：最後請_______(職稱)_______(姓名)先生/女士帶領我們題目三唱。同時也預告一下我們將在＿＿＿舉辦新年勤行會，也歡迎大家共襄盛舉（▲已訂定時間者再介紹），期待明年再見！
-主持人A+B：謝謝大家！</div><div class="card-page-num">Card 23</div></div><div class="cue-card " data-card-index="24"><div class="card-floating-toolbar no-print">
-                    <button type="button" class="mini-btn active-style" data-action="bold" title="切換此卡標題/選取文字加粗">B</button>
-                    <button type="button" class="mini-btn active-style" data-action="highlight" title="切換此卡標題/選取文字螢光筆">🖍️</button>
-                    <button type="button" class="mini-btn" data-action="clear" title="取消加粗及螢光筆">🧹</button>
-                    <span class="text-[10px] text-slate-300 mx-0.5">|</span>
-                    <button type="button" class="mini-btn" data-action="font-dec" title="縮小此張手卡字體 (-0.1px)">A-</button>
-                    <span class="text-[10px] font-mono font-bold text-slate-600 px-0.5">13.7</span>
-                    <button type="button" class="mini-btn" data-action="font-inc" title="放大此張手卡字體 (+0.1px)">A+</button>
-                </div><div class="card-content" contenteditable="true" spellcheck="false" data-card-index="24" style="font-size: 13.7px;"><span class="unit-title-span title-bold title-highlight" data-unit-title="true">●大合照</span>
-(請自行引導)</div><div class="card-page-num">Card 24</div></div></div></div>
-        </div>
+            <div id="previewContainer" class="custom-scroll"></div>
+        </main>
     </div>
 
     <script>
-        // ==== DOM 元素參照 ====
-        const appContainer = document.getElementById('appContainer');
-        const leftPanel = document.getElementById('leftPanel');
-        const dragResizer = document.getElementById('dragResizer');
-        const inputArea = document.getElementById('scriptInput');
-        const previewContainer = document.getElementById('previewContainer');
-        const measureContent = document.getElementById('measureContent');
-        const unitNavBar = document.getElementById('unitNavBar');
-        const cardCountBadge = document.getElementById('cardCountBadge');
+        (function () {
+            'use strict';
 
-        const globalFontSizeInput = document.getElementById('globalFontSize');
-        const globalFontSizeVal = document.getElementById('globalFontSizeVal');
-        const resetCardFontsBtn = document.getElementById('resetCardFontsBtn');
-        const printBtn = document.getElementById('printBtn');
+            // ==== DOM 參照 ====
+            const appContainer = document.getElementById('appContainer');
+            const leftPanel = document.getElementById('leftPanel');
+            const dragResizer = document.getElementById('dragResizer');
+            const inputArea = document.getElementById('inputArea');
+            const previewContainer = document.getElementById('previewContainer');
+            const measureSandbox = document.getElementById('measureSandbox');
+            const measureContent = document.getElementById('measureContent');
+            const unitNavBar = document.getElementById('unitNavBar');
+            const cardCountBadge = document.getElementById('cardCountBadge');
+            const activeCardStatus = document.getElementById('activeCardStatus');
+            const saveStatusBadge = document.getElementById('saveStatusBadge');
 
-        const btnToggleBold = document.getElementById('btnToggleBold');
-        const btnToggleHighlight = document.getElementById('btnToggleHighlight');
-        const btnClearFormatting = document.getElementById('btnClearFormatting');
-        const btnGlobalAutoStyle = document.getElementById('btnGlobalAutoStyle');
+            const layoutBtn2x4 = document.getElementById('layoutBtn2x4');
+            const layoutBtn2x5 = document.getElementById('layoutBtn2x5');
+            const globalFontSizeInput = document.getElementById('globalFontSize');
+            const globalFontSizeNum = document.getElementById('globalFontSizeNum');
+            const globalFontDecBtn = document.getElementById('globalFontDecBtn');
+            const globalFontIncBtn = document.getElementById('globalFontIncBtn');
+            const resetCardFontsBtn = document.getElementById('resetCardFontsBtn');
 
-        // ==== 核心狀態管理 ====
-        let baseFontSize = 20.0;
-        let customFontSizes = {};      // 各張手卡獨立字級 { cardIndex: fontSize (float) }
-        let cardTitleStyleMap = {};    // 各張手卡標題個別樣式覆寫 { cardIndex: { bold: bool, highlight: bool } }
-        let inlineStyledRanges = {};   // 儲存卡片內自訂局部樣式
-        let autoTitleBold = true;      // 全域預設：單元標題自動加粗
-        let autoTitleHighlight = true; // 全域預設：單元標題自動螢光筆
-        let activeCardIndex = 1;       // 當前聚焦的手卡編號 (1-based)
-        let cardStartOffsets = {};     // 每張手卡對應左側全文的起始字元位置 { cardIndex: charOffset }
-        let isComposingIME = false;    // 中文輸入法組字鎖定保護
+            const btnToggleAutoBold = document.getElementById('btnToggleAutoBold');
+            const btnToggleAutoHighlight = document.getElementById('btnToggleAutoHighlight');
+            const btnClearTitleStyles = document.getElementById('btnClearTitleStyles');
 
-        // 格式化字體大小為小數點後 1 位 (例如 20.0)
-        function formatFontSize(size) {
-            return Number(size).toFixed(1);
-        }
+            const saveSessionBtn = document.getElementById('saveSessionBtn');
+            const resetDefaultBtn = document.getElementById('resetDefaultBtn');
+            const resetDefaultIcon = document.getElementById('resetDefaultIcon');
+            const resetDefaultText = document.getElementById('resetDefaultText');
+            const printBtn = document.getElementById('printBtn');
 
-        // ==== 1. 左右分欄寬度自由拖曳 ====
-        let isResizing = false;
+            const toastBox = document.getElementById('toastBox');
+            const toastInner = document.getElementById('toastInner');
+            const toastIcon = document.getElementById('toastIcon');
+            const toastMessage = document.getElementById('toastMessage');
 
-        dragResizer.addEventListener('mousedown', (e) => {
-            isResizing = true;
-            dragResizer.classList.add('dragging');
-            document.body.style.cursor = 'col-resize';
-            document.body.style.userSelect = 'none';
-            e.preventDefault();
-        });
+            // ==== 狀態管理 ====
+            const STORAGE_KEY = 'cueCardGenerator_session_v2';
+            const DEFAULT_SCRIPT = inputArea.value;
 
-        window.addEventListener('mousemove', (e) => {
-            if (!isResizing) return;
-            const containerRect = appContainer.getBoundingClientRect();
-            let newLeftWidth = ((e.clientX - containerRect.left) / containerRect.width) * 100;
-            newLeftWidth = Math.max(22, Math.min(72, newLeftWidth));
-            leftPanel.style.width = `${newLeftWidth}%`;
-        });
+            let rowsPerPage = 4;           // 4 = 2×4 (8張/頁)，5 = 2×5 (10張/頁)
+            let baseFontSize = 15.0;       // 預設字體大小 (0.1px 精度)
+            let customFontSizes = {};      // 各張手卡獨立字體覆寫 { cardIndex: float }
+            let cardTitleStyleMap = {};    // 各張手卡標題樣式覆寫 { cardIndex: { bold, highlight } }
+            let autoTitleBold = true;      // 標題自動加粗
+            let autoTitleHighlight = true; // 標題自動螢光筆 (#fef08a)
 
-        window.addEventListener('mouseup', () => {
-            if (isResizing) {
+            let activeCardIndex = 1;
+            let totalCardsCount = 0;
+            let totalPagesCount = 0;
+            let cardStartOffsets = {};
+            let isComposingIME = false;
+            let rightCardDirty = false;
+
+            let toastTimer = null;
+            let autoSaveTimer = null;
+            let resetConfirmTimer = null;
+            let isResetConfirmPending = false;
+
+            // ==== 工具函式 ====
+            function formatFontSize(size) {
+                return Number(size).toFixed(1);
+            }
+
+            function getCardsPerPage() {
+                return 2 * rowsPerPage;
+            }
+
+            function formatCurrentTimeHHMM() {
+                const now = new Date();
+                return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+            }
+
+            function showToast(message, type = 'success') {
+                if (toastTimer) clearTimeout(toastTimer);
+                toastMessage.textContent = message;
+                if (type === 'error') {
+                    toastIcon.textContent = '⚠️';
+                    toastInner.className = 'px-4 py-2.5 rounded-xl shadow-lg text-sm font-semibold flex items-center gap-2 bg-rose-600 text-white';
+                } else if (type === 'info') {
+                    toastIcon.textContent = 'ℹ️';
+                    toastInner.className = 'px-4 py-2.5 rounded-xl shadow-lg text-sm font-semibold flex items-center gap-2 bg-blue-600 text-white';
+                } else {
+                    toastIcon.textContent = '✅';
+                    toastInner.className = 'px-4 py-2.5 rounded-xl shadow-lg text-sm font-semibold flex items-center gap-2 bg-slate-800 text-white';
+                }
+                toastBox.classList.add('show');
+                toastTimer = setTimeout(() => {
+                    toastBox.classList.remove('show');
+                }, 3000);
+            }
+
+            // ==== 本地儲存 (localStorage) 自動存檔與還原 ====
+            function updateSaveStatusBadge(labelText, isWarning = false) {
+                saveStatusBadge.textContent = labelText;
+                saveStatusBadge.className = isWarning
+                    ? 'text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 whitespace-nowrap'
+                    : 'text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap';
+            }
+
+            function saveSessionToStorage(showNotification = false) {
+                try {
+                    const timeStr = formatCurrentTimeHHMM();
+                    const sessionData = {
+                        scriptText: inputArea.value,
+                        rowsPerPage: rowsPerPage,
+                        baseFontSize: baseFontSize,
+                        customFontSizes: customFontSizes,
+                        cardTitleStyleMap: cardTitleStyleMap,
+                        autoTitleBold: autoTitleBold,
+                        autoTitleHighlight: autoTitleHighlight,
+                        savedAt: timeStr
+                    };
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(sessionData));
+                    updateSaveStatusBadge(`☁️ 已儲存 ${timeStr}`, false);
+                    if (showNotification) {
+                        showToast('已將目前工作階段儲存至此瀏覽器', 'success');
+                    }
+                } catch (err) {
+                    console.warn('無法寫入 localStorage:', err);
+                    updateSaveStatusBadge('⚠️ 瀏覽器未允許存檔', true);
+                    if (showNotification) {
+                        showToast('目前瀏覽器模式不支援本地存檔（例如無痕視窗）', 'error');
+                    }
+                }
+            }
+
+            function scheduleAutoSave() {
+                updateSaveStatusBadge('⏳ 儲存中...', false);
+                if (autoSaveTimer) clearTimeout(autoSaveTimer);
+                autoSaveTimer = setTimeout(() => {
+                    saveSessionToStorage(false);
+                }, 400);
+            }
+
+            function syncUIControlsFromState() {
+                // 1. 同步隱藏測量沙盒高度與版型切換按鈕
+                measureSandbox.style.height = `calc((297mm - 12mm) / ${rowsPerPage})`;
+                const activeCls = 'flex-1 px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer bg-white text-blue-700 shadow-sm';
+                const inactiveCls = 'flex-1 px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer text-slate-600 hover:text-slate-900';
+                layoutBtn2x4.className = rowsPerPage === 4 ? activeCls : inactiveCls;
+                layoutBtn2x5.className = rowsPerPage === 5 ? activeCls : inactiveCls;
+
+                // 2. 同步三向預設字體控制項
+                const formattedFont = formatFontSize(baseFontSize);
+                globalFontSizeInput.value = formattedFont;
+                globalFontSizeNum.value = formattedFont;
+
+                // 3. 同步標題自動加粗 / 標題自動螢光筆按鈕狀態
+                btnToggleAutoBold.textContent = autoTitleBold ? '🅱️ 標題自動加粗：開' : '🅱️ 標題自動加粗：關';
+                btnToggleAutoBold.className = autoTitleBold
+                    ? 'px-2.5 py-1 rounded-lg text-[11px] font-bold border border-blue-300 bg-blue-50 text-blue-700 transition cursor-pointer'
+                    : 'px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-300 bg-white text-slate-500 hover:bg-slate-100 transition cursor-pointer';
+
+                btnToggleAutoHighlight.textContent = autoTitleHighlight ? '🖍️ 標題自動螢光筆：開' : '🖍️ 標題自動螢光筆：關';
+                btnToggleAutoHighlight.className = autoTitleHighlight
+                    ? 'px-2.5 py-1 rounded-lg text-[11px] font-bold border border-amber-300 bg-yellow-100 text-amber-900 transition cursor-pointer'
+                    : 'px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-300 bg-white text-slate-500 hover:bg-slate-100 transition cursor-pointer';
+            }
+
+            function loadSessionFromStorage() {
+                try {
+                    const raw = localStorage.getItem(STORAGE_KEY);
+                    if (!raw) {
+                        syncUIControlsFromState();
+                        saveSessionToStorage(false);
+                        return false;
+                    }
+                    const parsed = JSON.parse(raw);
+                    if (typeof parsed.scriptText === 'string') {
+                        inputArea.value = parsed.scriptText;
+                    }
+                    if (parsed.rowsPerPage === 4 || parsed.rowsPerPage === 5) {
+                        rowsPerPage = parsed.rowsPerPage;
+                    }
+                    if (typeof parsed.baseFontSize === 'number' && !Number.isNaN(parsed.baseFontSize)) {
+                        baseFontSize = Math.max(10.0, Math.min(26.0, Math.round(parsed.baseFontSize * 10) / 10));
+                    }
+                    if (parsed.customFontSizes && typeof parsed.customFontSizes === 'object') {
+                        customFontSizes = parsed.customFontSizes;
+                    }
+                    if (parsed.cardTitleStyleMap && typeof parsed.cardTitleStyleMap === 'object') {
+                        cardTitleStyleMap = parsed.cardTitleStyleMap;
+                    }
+                    if (typeof parsed.autoTitleBold === 'boolean') {
+                        autoTitleBold = parsed.autoTitleBold;
+                    }
+                    if (typeof parsed.autoTitleHighlight === 'boolean') {
+                        autoTitleHighlight = parsed.autoTitleHighlight;
+                    }
+
+                    syncUIControlsFromState();
+                    const timeLabel = parsed.savedAt || formatCurrentTimeHHMM();
+                    updateSaveStatusBadge(`☁️ 已儲存 ${timeLabel}`, false);
+                    return true;
+                } catch (err) {
+                    console.warn('讀取 localStorage 失敗:', err);
+                    syncUIControlsFromState();
+                    return false;
+                }
+            }
+
+            // ==== 1. 左右分欄寬度拖曳 ====
+            let isResizing = false;
+
+            dragResizer.addEventListener('mousedown', (e) => {
+                isResizing = true;
+                dragResizer.classList.add('dragging');
+                document.body.style.cursor = 'col-resize';
+                document.body.style.userSelect = 'none';
+                e.preventDefault();
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (!isResizing) return;
+                const rect = appContainer.getBoundingClientRect();
+                let pct = ((e.clientX - rect.left) / rect.width) * 100;
+                pct = Math.max(24, Math.min(72, pct));
+                leftPanel.style.width = `${pct}%`;
+            });
+
+            window.addEventListener('mouseup', () => {
+                if (!isResizing) return;
                 isResizing = false;
                 dragResizer.classList.remove('dragging');
                 document.body.style.cursor = '';
                 document.body.style.userSelect = '';
+            });
+
+            // ==== 2. 版型切換 (2×4 與 2×5) ====
+            function setLayoutRows(newRows) {
+                if (rowsPerPage === newRows) return;
+                rowsPerPage = newRows;
+                syncUIControlsFromState();
+                rightCardDirty = false;
+                renderCards({ preserveScroll: true });
+                scheduleAutoSave();
+                showToast(`已切換為 2 欄 × ${rowsPerPage} 列（每頁 ${getCardsPerPage()} 張）`, 'info');
             }
-        });
 
-        // ==== 2. 判斷是否為單元標題行 (●, ［, [, 【) ====
-        function isUnitTitleLine(lineText) {
-            if (!lineText) return false;
-            const trimmed = lineText.trimStart();
-            return (
-                trimmed.startsWith('●') ||
-                trimmed.startsWith('［') ||
-                trimmed.startsWith('[') ||
-                trimmed.startsWith('【')
-            );
-        }
+            layoutBtn2x4.addEventListener('click', () => setLayoutRows(4));
+            layoutBtn2x5.addEventListener('click', () => setLayoutRows(5));
 
-        // 取得某張卡片的標題樣式設定
-        function getCardTitleStyle(cardIdx) {
-            if (cardTitleStyleMap[cardIdx]) {
-                return cardTitleStyleMap[cardIdx];
+            // ==== 3. 單元標題偵測與 HTML 樣式生成 ====
+            function isUnitTitleLine(lineText) {
+                if (!lineText) return false;
+                const trimmed = lineText.trimStart();
+                return (
+                    trimmed.startsWith('●') ||
+                    trimmed.startsWith('［') ||
+                    trimmed.startsWith('[') ||
+                    trimmed.startsWith('【')
+                );
             }
-            return {
-                bold: autoTitleBold,
-                highlight: autoTitleHighlight
-            };
-        }
 
-        // 將卡片純文字渲染成帶有標題自動加粗/螢光筆的 HTML
-        function buildCardInnerHTML(cardText, cardIdx) {
-            if (!cardText) return '';
-            const lines = cardText.split('\n');
-            const firstLine = lines[0];
+            function getCardTitleStyle(cardIdx) {
+                if (cardTitleStyleMap[cardIdx]) {
+                    return cardTitleStyleMap[cardIdx];
+                }
+                return {
+                    bold: autoTitleBold,
+                    highlight: autoTitleHighlight
+                };
+            }
 
-            const escapeHTML = (str) =>
-                str
+            function escapeHTML(str) {
+                return str
                     .replace(/&/g, '&amp;')
                     .replace(/</g, '&lt;')
                     .replace(/>/g, '&gt;');
-
-            if (isUnitTitleLine(firstLine)) {
-                const styleObj = getCardTitleStyle(cardIdx);
-                const classes = ['unit-title-span'];
-                if (styleObj.bold) classes.push('title-bold');
-                if (styleObj.highlight) classes.push('title-highlight');
-
-                const restLines = lines.slice(1).map(escapeHTML).join('\n');
-                const firstLineHTML = `<span class="${classes.join(' ')}" data-unit-title="true">${escapeHTML(firstLine)}</span>`;
-                return restLines.length > 0 ? `${firstLineHTML}\n${restLines}` : firstLineHTML;
             }
 
-            return escapeHTML(cardText);
-        }
+            function buildCardInnerHTML(cardText, cardIdx) {
+                if (!cardText) return '';
+                const lines = cardText.split('\n');
+                const firstLine = lines[0];
 
-        // ==== 3. 隱藏沙盒高度溢出檢測 & 字元級二元搜尋 ====
-        function testTextOverflow(candidateText, fontSize, cardIdx) {
-            measureContent.style.fontSize = `${fontSize}px`;
-            measureContent.innerHTML = buildCardInnerHTML(candidateText, cardIdx);
-            return measureContent.scrollHeight > measureContent.clientHeight + 1;
-        }
+                if (isUnitTitleLine(firstLine)) {
+                    const styleObj = getCardTitleStyle(cardIdx);
+                    const classes = ['unit-title-span'];
+                    if (styleObj.bold) classes.push('title-bold');
+                    if (styleObj.highlight) classes.push('title-highlight');
 
-        function isElementOverflowing(el) {
-            return el.scrollHeight > el.clientHeight + 2;
-        }
-
-        // 利用二元搜尋找出當前手卡最多能塞入幾個字元 (Character-Level Smart Flow)
-        function findMaxFittingChars(existingText, newLineText, fontSize, cardIdx) {
-            const prefix = existingText ? existingText + '\n' : '';
-
-            // 先測試整行是否能直接塞入
-            const fullCandidate = prefix + newLineText;
-            if (!testTextOverflow(fullCandidate, fontSize, cardIdx)) {
-                return newLineText.length;
-            }
-
-            // 若原本已經有文字，且連加上新行的第 1 個字都會爆框，則新行 0 字可塞（整行推到下一張）
-            if (existingText && testTextOverflow(prefix + newLineText.slice(0, 1), fontSize, cardIdx)) {
-                return 0;
-            }
-
-            let low = 1;
-            let high = newLineText.length;
-            let best = 1;
-
-            while (low <= high) {
-                const mid = Math.floor((low + high) / 2);
-                const candidate = prefix + newLineText.slice(0, mid);
-                if (!testTextOverflow(candidate, fontSize, cardIdx)) {
-                    best = mid;
-                    low = mid + 1;
-                } else {
-                    high = mid - 1;
+                    const firstHTML = `<span class="${classes.join(' ')}" data-unit-title="true">${escapeHTML(firstLine)}</span>`;
+                    const restHTML = lines.slice(1).map(escapeHTML).join('\n');
+                    return restHTML.length > 0 ? `${firstHTML}\n${restHTML}` : firstHTML;
                 }
-            }
-            return best;
-        }
 
-        // ==== 4. DOM 純文字擷取與游標精準計算 ====
-        function extractTextFromCard(element) {
-            let res = '';
-            const childNodes = element.childNodes;
-            for (let i = 0; i < childNodes.length; i++) {
-                const child = childNodes[i];
-                if (child.nodeType === Node.TEXT_NODE) {
-                    res += child.textContent;
-                } else if (child.nodeName === 'BR') {
-                    res += '\n';
-                } else if (child.nodeName === 'DIV' || child.nodeName === 'P') {
-                    if (res.length > 0 && !res.endsWith('\n')) {
-                        res += '\n';
-                    }
-                    res += extractTextFromCard(child);
-                } else {
-                    res += extractTextFromCard(child);
+                return escapeHTML(cardText);
+            }
+
+            // ==== 4. 字元級二元搜尋滿版推延演算法 ====
+            function testTextOverflow(candidateText, fontSize, cardIdx) {
+                measureContent.style.fontSize = `${fontSize}px`;
+                measureContent.innerHTML = buildCardInnerHTML(candidateText, cardIdx);
+                return measureContent.scrollHeight > measureContent.clientHeight + 1;
+            }
+
+            function isElementOverflowing(el) {
+                return el.scrollHeight > el.clientHeight + 2;
+            }
+
+            /**
+             * 在固定字級下，使用二元搜尋法計算單張手卡最多可容納的字元數。
+             * 絕不自動縮小字體，超出容量的字元自動推延至下一張卡片。
+             */
+            function findMaxFittingChars(existingText, newLineText, fontSize, cardIdx) {
+                const prefix = existingText ? existingText + '\n' : '';
+                if (!testTextOverflow(prefix + newLineText, fontSize, cardIdx)) {
+                    return newLineText.length;
                 }
-            }
-            return res;
-        }
 
-        function getCursorOffsetInCard(cardElement) {
-            const sel = window.getSelection();
-            if (!sel || sel.rangeCount === 0) return 0;
-            const range = sel.getRangeAt(0);
-            const preRange = range.cloneRange();
-            preRange.selectNodeContents(cardElement);
-            preRange.setEnd(range.endContainer, range.endOffset);
-            return preRange.toString().length;
-        }
+                if (existingText && testTextOverflow(prefix + newLineText.slice(0, 1), fontSize, cardIdx)) {
+                    return 0;
+                }
 
-        function setCursorInCard(cardElement, targetOffset) {
-            const sel = window.getSelection();
-            if (!sel) return;
-            const range = document.createRange();
-            let currentOffset = 0;
-            let found = false;
+                let low = 1;
+                let high = newLineText.length;
+                let best = 1;
 
-            function traverse(node) {
-                if (found) return;
-                if (node.nodeType === Node.TEXT_NODE) {
-                    const nextOffset = currentOffset + node.length;
-                    if (targetOffset <= nextOffset) {
-                        range.setStart(node, Math.max(0, targetOffset - currentOffset));
-                        range.collapse(true);
-                        found = true;
+                while (low <= high) {
+                    const mid = Math.floor((low + high) / 2);
+                    if (!testTextOverflow(prefix + newLineText.slice(0, mid), fontSize, cardIdx)) {
+                        best = mid;
+                        low = mid + 1;
                     } else {
-                        currentOffset = nextOffset;
-                    }
-                } else if (node.nodeName === 'BR') {
-                    currentOffset += 1;
-                } else {
-                    for (let i = 0; i < node.childNodes.length; i++) {
-                        traverse(node.childNodes[i]);
-                        if (found) return;
+                        high = mid - 1;
                     }
                 }
+                return best;
             }
 
-            traverse(cardElement);
-
-            if (!found) {
-                range.selectNodeContents(cardElement);
-                range.collapse(false);
+            // ==== 5. DOM 純文字擷取與游標偏移讀寫 ====
+            function extractTextFromCard(element) {
+                let result = '';
+                const children = element.childNodes;
+                for (let i = 0; i < children.length; i++) {
+                    const node = children[i];
+                    if (node.nodeType === Node.TEXT_NODE) {
+                        result += node.textContent;
+                    } else if (node.nodeName === 'BR') {
+                        result += '\n';
+                    } else if (node.nodeName === 'DIV' || node.nodeName === 'P') {
+                        if (result.length > 0 && !result.endsWith('\n')) {
+                            result += '\n';
+                        }
+                        result += extractTextFromCard(node);
+                    } else {
+                        result += extractTextFromCard(node);
+                    }
+                }
+                return result;
             }
 
-            sel.removeAllRanges();
-            sel.addRange(range);
-        }
+            function getCursorOffsetInCard(cardEl) {
+                const sel = window.getSelection();
+                if (!sel || sel.rangeCount === 0) return 0;
+                const range = sel.getRangeAt(0);
+                const preRange = range.cloneRange();
+                preRange.selectNodeContents(cardEl);
+                preRange.setEnd(range.endContainer, range.endOffset);
+                return preRange.toString().length;
+            }
 
-        // ==== 5. 雙向捲動鎖定與導覽定位 ====
-        function lockScrollPositions(leftTop, rightTop) {
-            inputArea.scrollTop = leftTop;
-            previewContainer.scrollTop = rightTop;
-            requestAnimationFrame(() => {
+            function setCursorInCard(cardEl, targetOffset) {
+                const sel = window.getSelection();
+                if (!sel) return;
+                const range = document.createRange();
+                let current = 0;
+                let placed = false;
+
+                function walk(node) {
+                    if (placed) return;
+                    if (node.nodeType === Node.TEXT_NODE) {
+                        const next = current + node.length;
+                        if (targetOffset <= next) {
+                            range.setStart(node, Math.max(0, targetOffset - current));
+                            range.collapse(true);
+                            placed = true;
+                        } else {
+                            current = next;
+                        }
+                    } else if (node.nodeName === 'BR') {
+                        current += 1;
+                    } else {
+                        for (let i = 0; i < node.childNodes.length; i++) {
+                            walk(node.childNodes[i]);
+                            if (placed) return;
+                        }
+                    }
+                }
+
+                walk(cardEl);
+
+                if (!placed) {
+                    range.selectNodeContents(cardEl);
+                    range.collapse(false);
+                }
+
+                sel.removeAllRanges();
+                sel.addRange(range);
+            }
+
+            // ==== 6. 雙向捲動位置鎖定與程序快速跳轉 ====
+            function lockScrollPositions(leftTop, rightTop) {
                 inputArea.scrollTop = leftTop;
                 previewContainer.scrollTop = rightTop;
-            });
-        }
-
-        function scrollTextareaToCharOffset(charOffset) {
-            if (charOffset === undefined || charOffset === null) return;
-            const textBefore = inputArea.value.substring(0, charOffset);
-            const lineIndex = textBefore.split('\n').length - 1;
-            const totalLines = Math.max(1, inputArea.value.split('\n').length);
-            const targetScroll = Math.max(
-                0,
-                (lineIndex / totalLines) * inputArea.scrollHeight - inputArea.clientHeight * 0.22
-            );
-            inputArea.scrollTo({ top: targetScroll, behavior: 'smooth' });
-        }
-
-        function setActiveCardVisual(cardIdx, shouldScrollLeft = false) {
-            const savedRightScroll = previewContainer.scrollTop;
-            activeCardIndex = cardIdx;
-
-            document.querySelectorAll('.cue-card').forEach((c) => {
-                c.classList.toggle('active-card', parseInt(c.dataset.cardIndex, 10) === cardIdx);
-            });
-
-            document.querySelectorAll('.unit-pill').forEach((p) => {
-                p.classList.toggle('active', parseInt(p.dataset.cardIndex, 10) === cardIdx);
-            });
-
-            if (shouldScrollLeft && cardStartOffsets[cardIdx] !== undefined) {
-                scrollTextareaToCharOffset(cardStartOffsets[cardIdx]);
-            }
-            previewContainer.scrollTop = savedRightScroll;
-        }
-
-        // 建立左側上方的「程序快速跳轉列」
-        function renderUnitNavBar(detectedUnits) {
-            unitNavBar.innerHTML = '';
-            if (detectedUnits.length === 0) {
-                const emptyHint = document.createElement('span');
-                emptyHint.className = 'text-xs text-slate-400 italic';
-                emptyHint.textContent = '（輸入 ●、［］ 或 【】 標題即可自動生成章節導覽）';
-                unitNavBar.appendChild(emptyHint);
-                return;
+                requestAnimationFrame(() => {
+                    inputArea.scrollTop = leftTop;
+                    previewContainer.scrollTop = rightTop;
+                });
             }
 
-            detectedUnits.forEach((unit) => {
-                const pill = document.createElement('button');
-                pill.type = 'button';
-                pill.className = `unit-pill ${unit.cardIndex === activeCardIndex ? 'active' : ''}`;
-                pill.dataset.cardIndex = unit.cardIndex;
+            function scrollTextareaToCharOffset(charOffset) {
+                if (charOffset === undefined || charOffset === null) return;
+                const textBefore = inputArea.value.substring(0, charOffset);
+                const lineIndex = textBefore.split('\n').length - 1;
+                const totalLines = Math.max(1, inputArea.value.split('\n').length);
+                const targetScroll = Math.max(
+                    0,
+                    (lineIndex / totalLines) * inputArea.scrollHeight - inputArea.clientHeight * 0.22
+                );
+                inputArea.scrollTo({ top: targetScroll, behavior: 'smooth' });
+            }
 
-                const shortTitle = unit.title.length > 14 ? unit.title.slice(0, 14) + '…' : unit.title;
-                pill.innerHTML = `<span>${shortTitle}</span><span class="opacity-75 font-mono text-[10px]">Card ${unit.cardIndex}</span>`;
+            function setActiveCardVisual(cardIdx, shouldScrollLeft = false) {
+                const savedRightScroll = previewContainer.scrollTop;
+                activeCardIndex = cardIdx;
 
-                pill.addEventListener('click', () => {
-                    setActiveCardVisual(unit.cardIndex, true);
-                    const targetCard = document.querySelector(`.cue-card[data-card-index="${unit.cardIndex}"]`);
-                    if (targetCard) {
-                        targetCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                    }
+                document.querySelectorAll('.cue-card').forEach((card) => {
+                    card.classList.toggle('active-card', parseInt(card.dataset.cardIndex, 10) === cardIdx);
                 });
 
-                unitNavBar.appendChild(pill);
-            });
-        }
+                document.querySelectorAll('.unit-pill').forEach((pill) => {
+                    pill.classList.toggle('active', parseInt(pill.dataset.cardIndex, 10) === cardIdx);
+                });
 
-        // ==== 6. 核心排版引擎：將左側文稿切分為 A7 手卡並渲染至 A4 畫布 ====
-        function renderCards(options = {}) {
-            const { cursorCardIdx = null, cursorOffsetInCard = null, preserveScroll = true } = options;
+                if (activeCardStatus) {
+                    const safeActive = Math.min(activeCardIndex, Math.max(1, totalCardsCount));
+                    activeCardStatus.textContent = `Card ${safeActive}`;
+                }
 
-            const savedLeftScrollTop = inputArea.scrollTop;
-            const savedRightScrollTop = previewContainer.scrollTop;
+                if (shouldScrollLeft && cardStartOffsets[cardIdx] !== undefined) {
+                    scrollTextareaToCharOffset(cardStartOffsets[cardIdx]);
+                }
+                previewContainer.scrollTop = savedRightScroll;
+            }
 
-            const rawText = inputArea.value;
-            const lines = rawText.split('\n');
+            function renderUnitNavBar(detectedUnits) {
+                unitNavBar.innerHTML = '';
+                if (detectedUnits.length === 0) {
+                    const emptyHint = document.createElement('span');
+                    emptyHint.className = 'text-xs text-slate-400 italic';
+                    emptyHint.textContent = '（輸入 ●、［］ 或 【】 開頭段落，將自動產生快速跳轉按鈕）';
+                    unitNavBar.appendChild(emptyHint);
+                    return;
+                }
 
-            // 儲存切分後的每張卡片資料：{ text, startOffset, cardIndex }
-            const cardsData = [];
-            const detectedUnits = [];
-            cardStartOffsets = {};
+                detectedUnits.forEach((unit) => {
+                    const pill = document.createElement('button');
+                    pill.type = 'button';
+                    pill.className = `unit-pill ${unit.cardIndex === activeCardIndex ? 'active' : ''}`;
+                    pill.dataset.cardIndex = unit.cardIndex;
 
-            let currentCardText = '';
-            let currentCardStartOffset = 0;
-            let runningOffset = 0;
+                    const shortTitle = unit.title.length > 14 ? unit.title.slice(0, 14) + '…' : unit.title;
+                    pill.innerHTML = `<span class="opacity-80 font-mono text-[11px]">Card ${unit.cardIndex}</span><span>${escapeHTML(shortTitle)}</span>`;
 
-            const pushCurrentCard = () => {
-                if (currentCardText.trim().length > 0) {
-                    const newIdx = cardsData.length + 1;
-                    cardsData.push({
-                        cardIndex: newIdx,
-                        text: currentCardText,
-                        startOffset: currentCardStartOffset
+                    pill.addEventListener('click', () => {
+                        setActiveCardVisual(unit.cardIndex, true);
+                        const targetCard = document.querySelector(`.cue-card[data-card-index="${unit.cardIndex}"]`);
+                        if (targetCard) {
+                            targetCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        }
                     });
-                    cardStartOffsets[newIdx] = currentCardStartOffset;
 
-                    const firstLine = currentCardText.split('\n')[0].trim();
-                    if (isUnitTitleLine(firstLine)) {
-                        detectedUnits.push({
-                            title: firstLine,
-                            cardIndex: newIdx,
-                            charOffset: currentCardStartOffset
-                        });
-                    }
+                    unitNavBar.appendChild(pill);
+                });
+            }
+
+            // ==== 7. 核心排版渲染引擎 ====
+            function renderCards(options = {}) {
+                const { cursorCardIdx = null, cursorOffsetInCard = null, preserveScroll = true } = options;
+
+                const savedLeftScrollTop = inputArea.scrollTop;
+                const savedRightScrollTop = previewContainer.scrollTop;
+
+                // 暫時鎖定預覽區最小高度，避免清空 DOM 瞬間高度塌陷導致捲動條跳動
+                const prevScrollHeight = previewContainer.scrollHeight;
+                if (preserveScroll && prevScrollHeight > 0) {
+                    previewContainer.style.minHeight = `${prevScrollHeight}px`;
                 }
-                currentCardText = '';
-            };
 
-            for (let i = 0; i < lines.length; i++) {
-                const line = lines[i];
-                const lineStartOffset = runningOffset;
-                runningOffset += line.length + 1; // +1 為 '\n'
+                const rawText = inputArea.value;
+                const lines = rawText.split('\n');
 
-                // 規則 A：空行 (兩個換行) -> 強制換新卡
-                if (line.trim() === '') {
+                const cardsData = [];
+                const detectedUnits = [];
+                cardStartOffsets = {};
+
+                let currentCardText = '';
+                let currentCardStartOffset = 0;
+                let currentJoinerBefore = '';
+                let pendingJoiner = '';
+                let runningOffset = 0;
+
+                const pushCurrentCard = (nextJoiner = '\n') => {
                     if (currentCardText.trim().length > 0) {
-                        pushCurrentCard();
+                        const newIdx = cardsData.length + 1;
+                        cardsData.push({
+                            cardIndex: newIdx,
+                            text: currentCardText,
+                            startOffset: currentCardStartOffset,
+                            joinerBefore: newIdx === 1 ? '' : currentJoinerBefore
+                        });
+                        cardStartOffsets[newIdx] = currentCardStartOffset;
+
+                        const firstLine = currentCardText.split('\n')[0].trim();
+                        if (isUnitTitleLine(firstLine)) {
+                            detectedUnits.push({
+                                title: firstLine,
+                                cardIndex: newIdx,
+                                charOffset: currentCardStartOffset
+                            });
+                        }
+                        currentJoinerBefore = nextJoiner;
+                    } else if (nextJoiner === '\n\n') {
+                        currentJoinerBefore = '\n\n';
                     }
-                    currentCardStartOffset = runningOffset;
-                    continue;
+                    currentCardText = '';
+                };
+
+                for (let i = 0; i < lines.length; i++) {
+                    const line = lines[i];
+                    const lineStartOffset = runningOffset;
+                    runningOffset += line.length + 1;
+
+                    // 規則 1：空行 (雙 Enter) 強制換卡
+                    if (line.trim() === '') {
+                        if (currentCardText.trim().length > 0) {
+                            pushCurrentCard('\n\n');
+                        } else {
+                            currentJoinerBefore = '\n\n';
+                        }
+                        currentCardStartOffset = runningOffset;
+                        continue;
+                    }
+
+                    // 規則 2：行首為 ●、［、[、【 強制換一張新手卡
+                    if (isUnitTitleLine(line) && currentCardText.trim().length > 0) {
+                        pushCurrentCard('\n');
+                        currentCardStartOffset = lineStartOffset;
+                    }
+
+                    if (currentCardText === '') {
+                        currentCardStartOffset = lineStartOffset;
+                    }
+
+                    // 規則 3：字元級二元搜尋滿版推延
+                    let remainingLine = line;
+                    let consumedInLine = 0;
+
+                    while (remainingLine.length > 0) {
+                        const upcomingCardIdx = cardsData.length + 1;
+                        const cardFontSize = customFontSizes[upcomingCardIdx] !== undefined
+                            ? customFontSizes[upcomingCardIdx]
+                            : baseFontSize;
+
+                        const fitCount = findMaxFittingChars(
+                            currentCardText,
+                            remainingLine,
+                            cardFontSize,
+                            upcomingCardIdx
+                        );
+
+                        if (fitCount === 0) {
+                            pushCurrentCard('\n');
+                            currentCardStartOffset = lineStartOffset + consumedInLine;
+                        } else if (fitCount < remainingLine.length) {
+                            const fittingPart = remainingLine.slice(0, fitCount);
+                            currentCardText = currentCardText
+                                ? currentCardText + '\n' + fittingPart
+                                : fittingPart;
+                            pushCurrentCard('');
+
+                            consumedInLine += fitCount;
+                            remainingLine = remainingLine.slice(fitCount);
+                            currentCardStartOffset = lineStartOffset + consumedInLine;
+                        } else {
+                            currentCardText = currentCardText
+                                ? currentCardText + '\n' + remainingLine
+                                : remainingLine;
+                            remainingLine = '';
+                        }
+                    }
                 }
 
-                // 規則 B：行首為 ●、［、[、【 -> 強制換新卡
-                if (isUnitTitleLine(line) && currentCardText.trim().length > 0) {
-                    pushCurrentCard();
-                    currentCardStartOffset = lineStartOffset;
+                if (currentCardText.trim().length > 0) {
+                    pushCurrentCard('');
                 }
 
-                if (currentCardText === '') {
-                    currentCardStartOffset = lineStartOffset;
+                if (cardsData.length === 0) {
+                    cardsData.push({ cardIndex: 1, text: '', startOffset: 0, joinerBefore: '' });
+                    cardStartOffsets[1] = 0;
                 }
 
-                // 規則 C：字元級二元搜尋推延 (Character-level Smart Flow)
-                let remainingLine = line;
-                let consumedInLine = 0;
+                const cardsPerPage = getCardsPerPage();
+                totalCardsCount = cardsData.length;
+                totalPagesCount = Math.ceil(totalCardsCount / cardsPerPage);
+                if (activeCardIndex > totalCardsCount) {
+                    activeCardIndex = totalCardsCount;
+                }
 
-                while (remainingLine.length > 0) {
-                    const upcomingCardIdx = cardsData.length + 1;
-                    const cardFontSize = customFontSizes[upcomingCardIdx] || baseFontSize;
+                cardCountBadge.textContent = `共 ${totalCardsCount} 張 (${totalPagesCount} 頁)`;
+                if (activeCardStatus) {
+                    activeCardStatus.textContent = `Card ${Math.min(activeCardIndex, totalCardsCount)}`;
+                }
+                renderUnitNavBar(detectedUnits);
 
-                    const fitCount = findMaxFittingChars(
-                        currentCardText,
-                        remainingLine,
-                        cardFontSize,
-                        upcomingCardIdx
-                    );
+                // 渲染 A4 頁面與 2×4 或 2×5 網格
+                previewContainer.innerHTML = '';
+                const layoutClass = rowsPerPage === 5 ? 'layout-2x5' : 'layout-2x4';
 
-                    if (fitCount === 0) {
-                        // 現有卡片已滿，先推入卡片，再把 remainingLine 放到下一張新卡
-                        pushCurrentCard();
-                        currentCardStartOffset = lineStartOffset + consumedInLine;
-                    } else if (fitCount < remainingLine.length) {
-                        // 部分字元塞得下，切出 fitCount 個字塞滿此卡，剩餘字元推到下一張新卡
-                        const fittingPart = remainingLine.slice(0, fitCount);
-                        currentCardText = currentCardText
-                            ? currentCardText + '\n' + fittingPart
-                            : fittingPart;
-                        pushCurrentCard();
+                for (let p = 0; p < totalPagesCount; p++) {
+                    const a4Page = document.createElement('div');
+                    a4Page.className = `a4-page ${layoutClass}`;
 
-                        consumedInLine += fitCount;
-                        remainingLine = remainingLine.slice(fitCount);
-                        currentCardStartOffset = lineStartOffset + consumedInLine;
+                    for (let slot = 0; slot < cardsPerPage; slot++) {
+                        const dataIdx = p * cardsPerPage + slot;
+                        const cardItem = cardsData[dataIdx];
+
+                        if (!cardItem) {
+                            const emptyCard = document.createElement('div');
+                            emptyCard.className = 'cue-card empty-slot';
+                            a4Page.appendChild(emptyCard);
+                            continue;
+                        }
+
+                        const thisCardIdx = cardItem.cardIndex;
+                        const cardFontSize = customFontSizes[thisCardIdx] !== undefined
+                            ? customFontSizes[thisCardIdx]
+                            : baseFontSize;
+                        const styleState = getCardTitleStyle(thisCardIdx);
+
+                        const cardEl = document.createElement('div');
+                        cardEl.className = `cue-card ${thisCardIdx === activeCardIndex ? 'active-card' : ''}`;
+                        cardEl.dataset.cardIndex = thisCardIdx;
+
+                        // 右上角懸停微調工具列 (列印隱藏)
+                        const toolbar = document.createElement('div');
+                        toolbar.className = 'card-floating-toolbar no-print';
+                        toolbar.innerHTML = `
+                            <button type="button" class="mini-btn ${styleState.bold ? 'active-style' : ''}" data-action="bold" title="切換此卡標題加粗">B</button>
+                            <button type="button" class="mini-btn ${styleState.highlight ? 'active-style' : ''}" data-action="highlight" title="切換此卡標題螢光筆">🖍️</button>
+                            <span class="text-[10px] text-slate-300 mx-0.5">|</span>
+                            <button type="button" class="mini-btn" data-action="font-dec" title="縮小此卡字體 (-0.1px)">A-</button>
+                            <span class="text-[10px] font-mono font-bold text-slate-600 px-0.5">${formatFontSize(cardFontSize)}</span>
+                            <button type="button" class="mini-btn" data-action="font-inc" title="放大此卡字體 (+0.1px)">A+</button>
+                        `;
+
+                        toolbar.addEventListener('mousedown', (e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            const btn = e.target.closest('button[data-action]');
+                            if (!btn) return;
+                            handleCardToolbarAction(thisCardIdx, btn.dataset.action);
+                        });
+
+                        // 可直接雙向編輯的文字區
+                        const contentEl = document.createElement('div');
+                        contentEl.className = 'card-content';
+                        contentEl.contentEditable = 'true';
+                        contentEl.spellcheck = false;
+                        contentEl.dataset.cardIndex = thisCardIdx;
+                        contentEl.dataset.joinerBefore = cardItem.joinerBefore;
+                        contentEl.style.fontSize = `${cardFontSize}px`;
+                        contentEl.innerHTML = buildCardInnerHTML(cardItem.text, thisCardIdx);
+
+                        contentEl.addEventListener('mousedown', () => {
+                            if (activeCardIndex !== thisCardIdx) {
+                                setActiveCardVisual(thisCardIdx, false);
+                            }
+                        });
+
+                        contentEl.addEventListener('blur', () => {
+                            if (rightCardDirty && !isComposingIME) {
+                                rightCardDirty = false;
+                                renderCards({ preserveScroll: true });
+                            }
+                        });
+
+                        // 右下角 Card N 頁碼
+                        const pageNumEl = document.createElement('div');
+                        pageNumEl.className = 'card-page-num';
+                        pageNumEl.textContent = `Card ${thisCardIdx}`;
+
+                        cardEl.appendChild(toolbar);
+                        cardEl.appendChild(contentEl);
+                        cardEl.appendChild(pageNumEl);
+                        a4Page.appendChild(cardEl);
+                    }
+
+                    previewContainer.appendChild(a4Page);
+                }
+
+                previewContainer.style.minHeight = '';
+
+                if (cursorCardIdx !== null && cursorOffsetInCard !== null) {
+                    const targetContent = document.querySelector(`.card-content[data-card-index="${cursorCardIdx}"]`);
+                    if (targetContent) {
+                        targetContent.focus({ preventScroll: true });
+                        setCursorInCard(targetContent, cursorOffsetInCard);
+                        setActiveCardVisual(cursorCardIdx, false);
+                    }
+                }
+
+                if (preserveScroll) {
+                    lockScrollPositions(savedLeftScrollTop, savedRightScrollTop);
+                }
+            }
+
+            // ==== 8. 右側雙向編輯同步、IME 輸入法保護與 Backspace 無縫銜接 ====
+            function syncRightToLeftAndRender(forceReRender = false) {
+                const savedLeftScrollTop = inputArea.scrollTop;
+                const savedRightScrollTop = previewContainer.scrollTop;
+
+                const cardContents = Array.from(document.querySelectorAll('.card-content'));
+                let fullText = '';
+
+                cardContents.forEach((el, idx) => {
+                    const cardText = extractTextFromCard(el);
+                    if (idx === 0) {
+                        fullText = cardText;
                     } else {
-                        // 整行皆可塞入當前卡片
-                        currentCardText = currentCardText
-                            ? currentCardText + '\n' + remainingLine
-                            : remainingLine;
-                        remainingLine = '';
-                    }
-                }
-            }
-
-            if (currentCardText.trim().length > 0) {
-                pushCurrentCard();
-            }
-
-            // 若完全無內容，至少保留一張空白手卡供點擊輸入
-            if (cardsData.length === 0) {
-                cardsData.push({ cardIndex: 1, text: '', startOffset: 0 });
-                cardStartOffsets[1] = 0;
-            }
-
-            // 更新手卡總數標籤與導覽列
-            cardCountBadge.textContent = `共 ${cardsData.length} 張手卡`;
-            renderUnitNavBar(detectedUnits);
-
-            // 渲染 A4 頁面與八宮格手卡 DOM
-            previewContainer.innerHTML = '';
-            let currentA4Page = null;
-
-            cardsData.forEach((cardItem, idx) => {
-                if (idx % 8 === 0) {
-                    currentA4Page = document.createElement('div');
-                    currentA4Page.className = 'a4-page';
-                    previewContainer.appendChild(currentA4Page);
-                }
-
-                const thisCardIdx = cardItem.cardIndex;
-                const cardFontSize = customFontSizes[thisCardIdx] || baseFontSize;
-
-                const cardEl = document.createElement('div');
-                cardEl.className = `cue-card ${thisCardIdx === activeCardIndex ? 'active-card' : ''}`;
-                cardEl.dataset.cardIndex = thisCardIdx;
-
-                // 右上角單卡懸停微調工具列
-                const floatingToolbar = document.createElement('div');
-                floatingToolbar.className = 'card-floating-toolbar no-print';
-
-                const styleState = getCardTitleStyle(thisCardIdx);
-
-                floatingToolbar.innerHTML = `
-                    <button type="button" class="mini-btn ${styleState.bold ? 'active-style' : ''}" data-action="bold" title="切換此卡標題/選取文字加粗">B</button>
-                    <button type="button" class="mini-btn ${styleState.highlight ? 'active-style' : ''}" data-action="highlight" title="切換此卡標題/選取文字螢光筆">🖍️</button>
-                    <button type="button" class="mini-btn" data-action="clear" title="取消加粗及螢光筆">🧹</button>
-                    <span class="text-[10px] text-slate-300 mx-0.5">|</span>
-                    <button type="button" class="mini-btn" data-action="font-dec" title="縮小此張手卡字體 (-0.1px)">A-</button>
-                    <span class="text-[10px] font-mono font-bold text-slate-600 px-0.5">${formatFontSize(cardFontSize)}</span>
-                    <button type="button" class="mini-btn" data-action="font-inc" title="放大此張手卡字體 (+0.1px)">A+</button>
-                `;
-
-                // 工具列按鈕事件處理
-                floatingToolbar.addEventListener('mousedown', (e) => {
-                    // 防止點擊按鈕導致選取範圍消失或畫面亂跳
-                    e.preventDefault();
-                    e.stopPropagation();
-                    const btn = e.target.closest('button[data-action]');
-                    if (!btn) return;
-                    const action = btn.dataset.action;
-                    handleCardToolbarAction(thisCardIdx, action);
-                });
-
-                // 手卡可編輯內容區
-                const contentEl = document.createElement('div');
-                contentEl.className = 'card-content';
-                contentEl.contentEditable = 'true';
-                contentEl.spellcheck = false;
-                contentEl.dataset.cardIndex = thisCardIdx;
-                contentEl.style.fontSize = `${cardFontSize}px`;
-                contentEl.innerHTML = buildCardInnerHTML(cardItem.text, thisCardIdx);
-
-                // 點擊卡片時聚焦並更新視覺外框（不強制跳動捲動條）
-                contentEl.addEventListener('mousedown', () => {
-                    if (activeCardIndex !== thisCardIdx) {
-                        setActiveCardVisual(thisCardIdx, false);
+                        const joiner = el.dataset.joinerBefore !== undefined ? el.dataset.joinerBefore : '\n\n';
+                        if (joiner === '\n\n') {
+                            fullText = fullText.replace(/\n+$/, '') + '\n\n' + cardText.replace(/^\n+/, '');
+                        } else if (joiner === '\n') {
+                            fullText = fullText.replace(/\n+$/, '') + '\n' + cardText.replace(/^\n+/, '');
+                        } else {
+                            fullText = fullText + cardText;
+                        }
                     }
                 });
 
-                // 右下角 Card N 頁碼
-                const pageNumEl = document.createElement('div');
-                pageNumEl.className = 'card-page-num';
-                pageNumEl.textContent = `Card ${thisCardIdx}`;
+                inputArea.value = fullText;
+                scheduleAutoSave();
 
-                cardEl.appendChild(floatingToolbar);
-                cardEl.appendChild(contentEl);
-                cardEl.appendChild(pageNumEl);
-                currentA4Page.appendChild(cardEl);
+                if (forceReRender && !isComposingIME) {
+                    rightCardDirty = false;
+                    renderCards({ preserveScroll: true });
+                }
+
+                lockScrollPositions(savedLeftScrollTop, savedRightScrollTop);
+            }
+
+            function hasInternalForceSplit(cardEl) {
+                const text = extractTextFromCard(cardEl);
+                if (text.includes('\n\n')) return true;
+                const lines = text.split('\n');
+                for (let i = 1; i < lines.length; i++) {
+                    if (isUnitTitleLine(lines[i])) return true;
+                }
+                return false;
+            }
+
+            function refreshFirstLineTitleStyleInPlace(cardEl) {
+                const cardIdx = parseInt(cardEl.dataset.cardIndex, 10);
+                const text = extractTextFromCard(cardEl);
+                const firstLine = text.split('\n')[0] || '';
+                const existingSpan = cardEl.querySelector('span[data-unit-title="true"]');
+
+                if (isUnitTitleLine(firstLine) && !existingSpan) {
+                    const offset = getCursorOffsetInCard(cardEl);
+                    cardEl.innerHTML = buildCardInnerHTML(text, cardIdx);
+                    setCursorInCard(cardEl, offset);
+                }
+            }
+
+            previewContainer.addEventListener('compositionstart', () => {
+                isComposingIME = true;
             });
 
-            // 若需要在重繪後還原游標位置
-            if (cursorCardIdx !== null && cursorOffsetInCard !== null) {
-                const targetContent = document.querySelector(`.card-content[data-card-index="${cursorCardIdx}"]`);
-                if (targetContent) {
-                    targetContent.focus({ preventScroll: true });
-                    setCursorInCard(targetContent, cursorOffsetInCard);
-                    setActiveCardVisual(cursorCardIdx, false);
+            previewContainer.addEventListener('compositionend', (e) => {
+                isComposingIME = false;
+                const cardEl = e.target.closest('.card-content');
+                if (!cardEl) return;
+                handleRightCardInput(cardEl);
+            });
+
+            previewContainer.addEventListener('input', (e) => {
+                const cardEl = e.target.closest('.card-content');
+                if (!cardEl) return;
+                if (isComposingIME) {
+                    syncRightToLeftAndRender(false);
+                    return;
+                }
+                handleRightCardInput(cardEl);
+            });
+
+            function handleRightCardInput(cardEl) {
+                const savedLeftScrollTop = inputArea.scrollTop;
+                const savedRightScrollTop = previewContainer.scrollTop;
+
+                const cardIdx = parseInt(cardEl.dataset.cardIndex, 10);
+                const currentOffset = getCursorOffsetInCard(cardEl);
+
+                const overflowed = isElementOverflowing(cardEl);
+                const forceSplit = hasInternalForceSplit(cardEl);
+
+                syncRightToLeftAndRender(false);
+
+                if (overflowed || forceSplit) {
+                    rightCardDirty = false;
+                    renderCards({
+                        cursorCardIdx: forceSplit ? cardIdx + 1 : cardIdx,
+                        cursorOffsetInCard: forceSplit ? 0 : currentOffset,
+                        preserveScroll: true
+                    });
+                    lockScrollPositions(savedLeftScrollTop, savedRightScrollTop);
+                } else {
+                    rightCardDirty = true;
+                    refreshFirstLineTitleStyleInPlace(cardEl);
+                    lockScrollPositions(savedLeftScrollTop, savedRightScrollTop);
                 }
             }
 
-            if (preserveScroll) {
-                lockScrollPositions(savedLeftScrollTop, savedRightScrollTop);
-            }
-        }
+            // 游標位於卡片開頭按 Backspace：無縫合併或跳回前一張卡片結尾
+            previewContainer.addEventListener('keydown', (e) => {
+                if (isComposingIME || e.key !== 'Backspace') return;
 
-        // ==== 7. 右側卡片雙向同步與不跳頁鎖定機制 ====
-        function syncRightCardsToTextarea() {
-            const savedLeftScrollTop = inputArea.scrollTop;
-            const savedRightScrollTop = previewContainer.scrollTop;
-
-            const cardContents = Array.from(document.querySelectorAll('.card-content'));
-            const cardTexts = cardContents.map((el) => extractTextFromCard(el).replace(/\n+$/, ''));
-
-            // 以雙換行接合不同手卡，確保結構清晰同步回左側
-            const mergedScript = cardTexts.filter((t) => t.length > 0).join('\n\n');
-            inputArea.value = mergedScript;
-
-            lockScrollPositions(savedLeftScrollTop, savedRightScrollTop);
-        }
-
-        // 檢查卡片第 2 行之後是否新輸入了強制換卡符號 (●, ［, 【) 或連續空行
-        function hasInternalForceSplit(cardEl) {
-            const text = extractTextFromCard(cardEl);
-            if (text.includes('\n\n')) return true;
-            const lines = text.split('\n');
-            for (let i = 1; i < lines.length; i++) {
-                if (isUnitTitleLine(lines[i])) return true;
-            }
-            return false;
-        }
-
-        // 若卡片第 1 行是標題，即時確保標題樣式套用而不重建整頁 DOM
-        function refreshFirstLineTitleStyleInPlace(cardEl) {
-            const cardIdx = parseInt(cardEl.dataset.cardIndex, 10);
-            const text = extractTextFromCard(cardEl);
-            const firstLine = text.split('\n')[0] || '';
-            const existingSpan = cardEl.querySelector('span[data-unit-title="true"]');
-
-            if (isUnitTitleLine(firstLine) && !existingSpan) {
-                const offset = getCursorOffsetInCard(cardEl);
-                cardEl.innerHTML = buildCardInnerHTML(text, cardIdx);
-                setCursorInCard(cardEl, offset);
-            }
-        }
-
-        // 監聽中文輸入法組字狀態，防止選字過程中重繪 DOM
-        previewContainer.addEventListener('compositionstart', () => {
-            isComposingIME = true;
-        });
-
-        previewContainer.addEventListener('compositionend', (e) => {
-            isComposingIME = false;
-            const cardEl = e.target.closest('.card-content');
-            if (!cardEl) return;
-            handleRightCardInput(cardEl);
-        });
-
-        previewContainer.addEventListener('input', (e) => {
-            const cardEl = e.target.closest('.card-content');
-            if (!cardEl) return;
-            if (isComposingIME) {
-                // 組字期間僅同步左側純文字，絕不重繪右側卡片
-                syncRightCardsToTextarea();
-                return;
-            }
-            handleRightCardInput(cardEl);
-        });
-
-        function handleRightCardInput(cardEl) {
-            const savedLeftScrollTop = inputArea.scrollTop;
-            const savedRightScrollTop = previewContainer.scrollTop;
-
-            const cardIdx = parseInt(cardEl.dataset.cardIndex, 10);
-            const currentCursorOffset = getCursorOffsetInCard(cardEl);
-
-            // 1. 先將右側修改靜默同步回左側輸入框
-            syncRightCardsToTextarea();
-
-            // 2. 判斷是否超出當前卡片底部邊界、或輸入了新的 ●/［/【 換卡符號
-            const overflowed = isElementOverflowing(cardEl);
-            const forceSplitTriggered = hasInternalForceSplit(cardEl);
-
-            if (overflowed || forceSplitTriggered) {
-                // 觸發跨卡自動推延重排，並精準還原游標與捲動條位置
-                renderCards({
-                    cursorCardIdx: forceSplitTriggered ? cardIdx + 1 : cardIdx,
-                    cursorOffsetInCard: currentCursorOffset,
-                    preserveScroll: true
-                });
-                lockScrollPositions(savedLeftScrollTop, savedRightScrollTop);
-            } else {
-                // 一般打字/刪字：保持原卡片 DOM 100% 鎖定不重建，畫面零閃爍、零跳動
-                refreshFirstLineTitleStyleInPlace(cardEl);
-                lockScrollPositions(savedLeftScrollTop, savedRightScrollTop);
-            }
-        }
-
-        // 首行最前端按 Backspace 無縫跳回上一張手卡結尾
-        previewContainer.addEventListener('keydown', (e) => {
-            if (isComposingIME) return;
-            if (e.key === 'Backspace') {
                 const sel = window.getSelection();
                 if (!sel || !sel.isCollapsed) return;
 
@@ -1356,154 +1436,227 @@
                 if (!activeCard) return;
 
                 const offset = getCursorOffsetInCard(activeCard);
-                if (offset === 0) {
-                    const allCards = Array.from(document.querySelectorAll('.card-content'));
-                    const idx = allCards.indexOf(activeCard);
-                    if (idx > 0) {
-                        e.preventDefault();
-                        const savedLeftScrollTop = inputArea.scrollTop;
-                        const savedRightScrollTop = previewContainer.scrollTop;
+                if (offset !== 0) return;
 
-                        const prevCard = allCards[idx - 1];
-                        const prevTextLen = extractTextFromCard(prevCard).length;
-                        prevCard.focus({ preventScroll: true });
-                        setCursorInCard(prevCard, prevTextLen);
-                        setActiveCardVisual(parseInt(prevCard.dataset.cardIndex, 10), false);
+                const allCards = Array.from(document.querySelectorAll('.card-content'));
+                const idx = allCards.indexOf(activeCard);
+                if (idx <= 0) return;
 
-                        lockScrollPositions(savedLeftScrollTop, savedRightScrollTop);
-                    }
+                e.preventDefault();
+                const savedLeftScrollTop = inputArea.scrollTop;
+                const savedRightScrollTop = previewContainer.scrollTop;
+
+                const prevCard = allCards[idx - 1];
+                const prevCardIdx = parseInt(prevCard.dataset.cardIndex, 10);
+                const prevText = extractTextFromCard(prevCard).replace(/\n+$/, '');
+                const currText = extractTextFromCard(activeCard).replace(/\n+$/, '');
+
+                if (!isUnitTitleLine(currText.split('\n')[0])) {
+                    activeCard.dataset.joinerBefore = '';
+                    syncRightToLeftAndRender(false);
+                    rightCardDirty = false;
+                    renderCards({
+                        cursorCardIdx: prevCardIdx,
+                        cursorOffsetInCard: prevText.length,
+                        preserveScroll: true
+                    });
+                } else {
+                    prevCard.focus({ preventScroll: true });
+                    setCursorInCard(prevCard, prevText.length);
+                    setActiveCardVisual(prevCardIdx, false);
                 }
-            }
-        });
 
-        // ==== 8. 加粗、螢光筆、取消樣式與單卡字級微調邏輯 ====
-        function applyInlineSelectionStyle(mode) {
-            const sel = window.getSelection();
-            if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return false;
+                lockScrollPositions(savedLeftScrollTop, savedRightScrollTop);
+            });
 
-            const range = sel.getRangeAt(0);
-            const cardEl =
-                range.commonAncestorContainer.nodeType === Node.TEXT_NODE
-                    ? range.commonAncestorContainer.parentNode.closest('.card-content')
-                    : range.commonAncestorContainer.closest('.card-content');
+            // ==== 9. 單卡字級獨立微調 (0.1px) 與標題樣式控制 ====
+            function handleCardToolbarAction(cardIdx, action) {
+                const savedLeftScrollTop = inputArea.scrollTop;
+                const savedRightScrollTop = previewContainer.scrollTop;
+                activeCardIndex = cardIdx;
 
-            if (!cardEl) return false;
+                if (action === 'font-inc' || action === 'font-dec') {
+                    const currentSize = customFontSizes[cardIdx] !== undefined ? customFontSizes[cardIdx] : baseFontSize;
+                    const delta = action === 'font-inc' ? 0.1 : -0.1;
+                    const nextSize = Math.round((currentSize + delta) * 10) / 10;
+                    customFontSizes[cardIdx] = Math.max(10.0, Math.min(26.0, nextSize));
+                    rightCardDirty = false;
+                    renderCards({ preserveScroll: true });
+                    lockScrollPositions(savedLeftScrollTop, savedRightScrollTop);
+                    scheduleAutoSave();
+                    return;
+                }
 
-            if (mode === 'clear') {
-                // 移除選取範圍內的粗體與螢光筆標籤
-                const fragment = range.extractContents();
-                const cleanText = document.createTextNode(fragment.textContent);
-                range.insertNode(cleanText);
-                sel.removeAllRanges();
-                return true;
-            }
+                const currentStyle = { ...getCardTitleStyle(cardIdx) };
+                if (action === 'bold') {
+                    currentStyle.bold = !currentStyle.bold;
+                } else if (action === 'highlight') {
+                    currentStyle.highlight = !currentStyle.highlight;
+                }
 
-            const wrapper = document.createElement('span');
-            if (mode === 'bold') wrapper.className = 'inline-bold';
-            if (mode === 'highlight') wrapper.className = 'inline-highlight';
-
-            wrapper.appendChild(range.extractContents());
-            range.insertNode(wrapper);
-            return true;
-        }
-
-        function handleCardToolbarAction(cardIdx, action) {
-            const savedLeftScrollTop = inputArea.scrollTop;
-            const savedRightScrollTop = previewContainer.scrollTop;
-            activeCardIndex = cardIdx;
-
-            if (action === 'font-inc' || action === 'font-dec') {
-                const currentSize = customFontSizes[cardIdx] !== undefined ? customFontSizes[cardIdx] : baseFontSize;
-                const delta = action === 'font-inc' ? 0.1 : -0.1;
-                const nextSize = Math.round((currentSize + delta) * 10) / 10;
-                customFontSizes[cardIdx] = Math.max(10.0, Math.min(40.0, nextSize));
+                cardTitleStyleMap[cardIdx] = currentStyle;
                 renderCards({ preserveScroll: true });
                 lockScrollPositions(savedLeftScrollTop, savedRightScrollTop);
-                return;
+                scheduleAutoSave();
             }
 
-            // 先檢查使用者是否有在卡片內反白選取局部台詞
-            const handledInline = applyInlineSelectionStyle(action);
-            if (handledInline) {
-                lockScrollPositions(savedLeftScrollTop, savedRightScrollTop);
-                return;
+            btnToggleAutoBold.addEventListener('click', () => {
+                autoTitleBold = !autoTitleBold;
+                Object.keys(cardTitleStyleMap).forEach((k) => {
+                    cardTitleStyleMap[k].bold = autoTitleBold;
+                });
+                syncUIControlsFromState();
+                renderCards({ preserveScroll: true });
+                scheduleAutoSave();
+            });
+
+            btnToggleAutoHighlight.addEventListener('click', () => {
+                autoTitleHighlight = !autoTitleHighlight;
+                Object.keys(cardTitleStyleMap).forEach((k) => {
+                    cardTitleStyleMap[k].highlight = autoTitleHighlight;
+                });
+                syncUIControlsFromState();
+                renderCards({ preserveScroll: true });
+                scheduleAutoSave();
+            });
+
+            btnClearTitleStyles.addEventListener('click', () => {
+                autoTitleBold = false;
+                autoTitleHighlight = false;
+                cardTitleStyleMap = {};
+                syncUIControlsFromState();
+                renderCards({ preserveScroll: true });
+                scheduleAutoSave();
+                showToast('已清除所有單元標題的加粗與螢光筆樣式', 'info');
+            });
+
+            // 左側輸入框即時同步
+            inputArea.addEventListener('input', () => {
+                rightCardDirty = false;
+                renderCards({ preserveScroll: true });
+                scheduleAutoSave();
+            });
+
+            // 預設字體三向同步控制 (拉霸、數字輸入框、- / + 按鈕，0.1px 精度)
+            function updateBaseFontSize(rawValue, syncNumberInput = true) {
+                if (Number.isNaN(rawValue)) return;
+                const clamped = Math.max(10.0, Math.min(26.0, rawValue));
+                baseFontSize = Math.round(clamped * 10) / 10;
+                const formatted = formatFontSize(baseFontSize);
+
+                globalFontSizeInput.value = formatted;
+                if (syncNumberInput) {
+                    globalFontSizeNum.value = formatted;
+                }
+                renderCards({ preserveScroll: true });
+                scheduleAutoSave();
             }
 
-            // 若無反白局部文字，則針對該張手卡的「程序單元標題」進行切換
-            const currentStyle = { ...getCardTitleStyle(cardIdx) };
-            if (action === 'bold') {
-                currentStyle.bold = !currentStyle.bold;
-            } else if (action === 'highlight') {
-                currentStyle.highlight = !currentStyle.highlight;
-            } else if (action === 'clear') {
-                currentStyle.bold = false;
-                currentStyle.highlight = false;
-            }
+            globalFontSizeInput.addEventListener('input', (e) => {
+                updateBaseFontSize(parseFloat(e.target.value), true);
+            });
 
-            cardTitleStyleMap[cardIdx] = currentStyle;
-            renderCards({ preserveScroll: true });
-            lockScrollPositions(savedLeftScrollTop, savedRightScrollTop);
-        }
+            globalFontSizeNum.addEventListener('input', (e) => {
+                const parsed = parseFloat(e.target.value);
+                if (!Number.isNaN(parsed) && parsed >= 10.0 && parsed <= 26.0) {
+                    updateBaseFontSize(parsed, false);
+                }
+            });
 
-        // 右上角全域工具列按鈕事件
-        btnToggleBold.addEventListener('mousedown', (e) => {
-            e.preventDefault();
-            handleCardToolbarAction(activeCardIndex, 'bold');
-        });
+            globalFontSizeNum.addEventListener('change', (e) => {
+                const parsed = parseFloat(e.target.value);
+                if (Number.isNaN(parsed)) {
+                    globalFontSizeNum.value = formatFontSize(baseFontSize);
+                } else {
+                    updateBaseFontSize(parsed, true);
+                }
+            });
 
-        btnToggleHighlight.addEventListener('mousedown', (e) => {
-            e.preventDefault();
-            handleCardToolbarAction(activeCardIndex, 'highlight');
-        });
+            globalFontDecBtn.addEventListener('click', () => {
+                updateBaseFontSize(baseFontSize - 0.1, true);
+            });
 
-        btnClearFormatting.addEventListener('mousedown', (e) => {
-            e.preventDefault();
-            handleCardToolbarAction(activeCardIndex, 'clear');
-        });
+            globalFontIncBtn.addEventListener('click', () => {
+                updateBaseFontSize(baseFontSize + 0.1, true);
+            });
 
-        btnGlobalAutoStyle.addEventListener('click', () => {
-            const turnOn = !(autoTitleBold && autoTitleHighlight);
-            autoTitleBold = turnOn;
-            autoTitleHighlight = turnOn;
-            cardTitleStyleMap = {}; // 清空個別覆寫，統一套用全域設定
+            resetCardFontsBtn.addEventListener('click', () => {
+                customFontSizes = {};
+                renderCards({ preserveScroll: true });
+                scheduleAutoSave();
+                showToast('已將所有手卡字級重設為預設大小', 'info');
+            });
 
-            btnGlobalAutoStyle.textContent = turnOn
-                ? '✨ 全部標題預設凸顯：開啟中'
-                : '✨ 全部標題預設凸顯：已關閉';
-            btnGlobalAutoStyle.className = turnOn
-                ? 'px-2.5 py-1 rounded text-xs font-semibold border border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100 transition cursor-pointer'
-                : 'px-2.5 py-1 rounded text-xs font-semibold border border-slate-300 bg-slate-100 text-slate-600 hover:bg-slate-200 transition cursor-pointer';
+            // 列印 / 匯出 PDF
+            printBtn.addEventListener('click', () => {
+                window.print();
+            });
 
-            renderCards({ preserveScroll: true });
-        });
+            // ==== 10. 手動立即儲存與兩段式安全還原預設範本 ====
+            saveSessionBtn.addEventListener('click', () => {
+                saveSessionToStorage(true);
+            });
 
-        // 左側輸入框打字同步至右側（含捲動位置鎖定）
-        inputArea.addEventListener('input', () => {
-            renderCards({ preserveScroll: true });
-        });
+            resetDefaultBtn.addEventListener('click', () => {
+                if (!isResetConfirmPending) {
+                    isResetConfirmPending = true;
+                    resetDefaultIcon.textContent = '⚠️';
+                    resetDefaultText.textContent = '確定還原？再點一次';
+                    resetDefaultBtn.className = 'px-2.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs flex items-center justify-center gap-1 shadow-sm transition cursor-pointer whitespace-nowrap';
 
-        // 全域預設字體大小滑桿 (0.1px 刻度)
-        globalFontSizeInput.addEventListener('input', (e) => {
-            baseFontSize = Math.round(parseFloat(e.target.value) * 10) / 10;
-            globalFontSizeVal.textContent = `${formatFontSize(baseFontSize)}px`;
-            renderCards({ preserveScroll: true });
-        });
+                    if (resetConfirmTimer) clearTimeout(resetConfirmTimer);
+                    resetConfirmTimer = setTimeout(() => {
+                        isResetConfirmPending = false;
+                        resetDefaultIcon.textContent = '🔄';
+                        resetDefaultText.textContent = '恢復預設範本';
+                        resetDefaultBtn.className = 'px-2.5 py-2 rounded-xl bg-slate-200 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-300 border border-transparent text-slate-700 font-bold text-xs flex items-center justify-center gap-1 transition cursor-pointer whitespace-nowrap';
+                    }, 3500);
+                    return;
+                }
 
-        // 重設單卡字級按鈕
-        resetCardFontsBtn.addEventListener('click', () => {
-            customFontSizes = {};
-            renderCards({ preserveScroll: true });
-        });
+                // 第二次點擊確認：清除 localStorage 並恢復初始範本與設定
+                if (resetConfirmTimer) clearTimeout(resetConfirmTimer);
+                isResetConfirmPending = false;
+                resetDefaultIcon.textContent = '🔄';
+                resetDefaultText.textContent = '恢復預設範本';
+                resetDefaultBtn.className = 'px-2.5 py-2 rounded-xl bg-slate-200 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-300 border border-transparent text-slate-700 font-bold text-xs flex items-center justify-center gap-1 transition cursor-pointer whitespace-nowrap';
 
-        // 列印 / 匯出 PDF 按鈕
-        printBtn.addEventListener('click', () => {
-            window.print();
-        });
+                try {
+                    localStorage.removeItem(STORAGE_KEY);
+                } catch (err) {
+                    console.warn('清除 localStorage 失敗:', err);
+                }
 
-        // ==== 初次載入渲染 ====
-        window.addEventListener('DOMContentLoaded', () => {
+                inputArea.value = DEFAULT_SCRIPT;
+                rowsPerPage = 4;
+                baseFontSize = 15.0;
+                customFontSizes = {};
+                cardTitleStyleMap = {};
+                autoTitleBold = true;
+                autoTitleHighlight = true;
+                activeCardIndex = 1;
+                rightCardDirty = false;
+
+                syncUIControlsFromState();
+                renderCards({ preserveScroll: false });
+                updateSaveStatusBadge('☁️ 已恢復預設範本', false);
+                showToast('已清空本機工作階段並恢復為預設範本', 'info');
+            });
+
+            window.addEventListener('beforeunload', () => {
+                if (autoSaveTimer) {
+                    clearTimeout(autoSaveTimer);
+                    saveSessionToStorage(false);
+                }
+            });
+
+            // ==== 11. 初始化 ====
+            const restored = loadSessionFromStorage();
             renderCards({ preserveScroll: false });
-        });
+            if (restored) {
+                showToast('已自動還原上次編輯的工作階段', 'info');
+            }
+        })();
     </script>
-
-</body></html>
+</body>
+</html>
